@@ -1,0 +1,9 @@
+
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://tendencysimulation.onrender.com/api/:path*"
+    }
+  ]
+}
