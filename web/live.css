@@ -1,0 +1,127 @@
+.tally {
+  box-sizing: border-box;
+  width: min(790px, 94vw);
+  max-height: 96dvh;
+  padding: clamp(16px, 3vw, 32px);
+  font-variant-numeric: tabular-nums;
+}
+.tally::backdrop {
+  background: #191918bd;
+}
+.tally .tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tally .row {
+  gap: 6px;
+}
+.tally-track {
+  margin-top: 13px;
+  height: 3px;
+  background: var(--line);
+}
+.tally-track div {
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.13s linear;
+}
+.tally-teams {
+  margin: clamp(20px, 4vh, 36px) 0 4px;
+}
+.tally-teams h2 {
+  font-size: clamp(16px, 4vw, 28px);
+  letter-spacing: -0.05em;
+}
+.tally .win-freq b {
+  font-weight: 680;
+  letter-spacing: -0.065em;
+  line-height: 1.1;
+  font-size: clamp(28px, 8vw, 64px);
+}
+.tally .win-strip span {
+  transition-duration: 0.12s;
+}
+.tally .win-freq .mono,
+.tally .score-pair .mono {
+  color: var(--muted);
+}
+.tally .score-pair b {
+  font-size: clamp(16px, 2.3vw, 21px);
+}
+.tally-players {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(18px, 4vw, 44px);
+  margin: clamp(16px, 3vh, 32px) 0 20px;
+}
+.tally table {
+  table-layout: fixed;
+  font-size: 13px;
+}
+.tally td,
+.tally th {
+  padding: 0;
+  height: 39px;
+}
+.tally :is(td, th):not(:first-child) {
+  width: 15%;
+}
+.tally td:first-child {
+  overflow: hidden;
+  font:
+    540 14px 'Inter Variable',
+    sans-serif;
+  letter-spacing: -0.025em;
+  text-overflow: ellipsis;
+}
+.tally-footer button {
+  min-height: 36px;
+}
+@media (max-width: 700px) {
+  .tally {
+    width: min(450px, 95vw);
+    padding-bottom: 10px;
+  }
+  .tally-players {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .tally tbody tr:nth-child(n + 4) {
+    display: none;
+  }
+  .tally th,
+  .tally td {
+    height: clamp(30px, 4.4dvh, 38px);
+  }
+  .tally .mono,
+  .tally .tag {
+    font-size: clamp(9px, 2.55vw, 11px);
+  }
+  .tally td:first-child {
+    font-size: 13px;
+  }
+  .tally .win-freq b {
+    font-size: clamp(26px, 8vw, 42px);
+  }
+}
+@media (max-height: 600px) {
+  .tally-teams {
+    margin-top: 14px;
+  }
+  .tally .win-freq b {
+    font-size: 30px;
+  }
+  .tally th,
+  .tally td {
+    height: 28px;
+  }
+  .tally tbody tr:nth-child(n + 3) {
+    display: none;
+  }
+  .tally-players {
+    margin: 10px 0;
+  }
+}
