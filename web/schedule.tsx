@@ -1,19 +1,40 @@
 import { useState } from 'react';
 import { Icon } from './ui';
+import './scores.css';
 
-export type Fixture = { home: string; away: string; tipoff: string; venue: string };
+export type Fixture = {
+  reportTime?: string | null;
+  gameId?: string;
+  state?: 'scheduled' | 'live' | 'final' | 'postponed' | 'delayed' | 'cancelled';
+  detail?: string;
+  homeScore?: number | null;
+  awayScore?: number | null;
+  home: string;
+  away: string;
+  tipoff: string;
+  venue: string;
+};
 type Day = {
   date: string;
+  feedState?: 'current' | 'cached' | 'saved' | 'offline';
+  disconnected?: boolean;
   source: string;
   url: string;
   asOf: string;
   games: Fixture[];
 };
 export type Slate = Day & {
+  dataRevision: string;
+  latestStats: string;
+  statsPending: boolean;
+  refreshSeconds: number;
+  reportTimes: Record<string, string | null>;
+  version: string;
   names: Record<string, string>;
   week: (Day | { date: string; games: null })[];
 };
 const zone = 'America/New_York';
+export const snapshotDate = '2026-12-23';
 export const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: zone }).format(new Date());
 export const tipTime = (value: string) =>
   value
@@ -45,38 +66,107 @@ const dateLabel = (day: string, weekday: 'short' | 'long' = 'short') =>
     day: 'numeric',
   });
 
+export function gameStatus(game: Fixture, listing?: Day) {
+  if (!game.state || game.state === 'scheduled') return '';
+  if (game.state === 'live') {
+    const active = !listing?.disconnected && listing?.feedState === 'current';
+    const label = active ? 'Live' : 'Last score';
+    return game.detail ? label + ' · ' + game.detail : label;
+  }
+  return game.detail || game.state[0].toUpperCase() + game.state.slice(1);
+}
+
+export const hasScore = (g: Fixture) =>
+  (g.state === 'live' || g.state === 'final') &&
+  Number.isInteger(g.homeScore) &&
+  Number.isInteger(g.awayScore);
+
 function Games({ listing, slate }: { listing: Day; slate: Slate }) {
   const { names } = slate;
   return (
     <div className="game-list">
-      {listing.games.map((g) => (
-        <a
-          key={gameKey(g)}
-          href={dateLink(listing.date, slate.week[0].date) + '&game=' + gameKey(g) + '&run=1#matchup'}
-          className="fixture-link"
-          aria-label={`Simulate ${names[g.away]} at ${names[g.home]}, ${tipTime(g.tipoff)}, ${dateLabel(listing.date)}`}
-        >
-          <time dateTime={g.tipoff}>{tipTime(g.tipoff)}</time>
-          <div>
-            {nickname(names[g.away])} <span>@</span> {nickname(names[g.home])}
-          </div>
-          <span className="open-sim">
-            Simulate
-            <Icon name="expand" />
-          </span>
-        </a>
-      ))}
+      {listing.games.map((g) => {
+        const label = gameStatus(g, listing);
+        const scored = hasScore(g);
+        const disabled = g.state === 'postponed' || g.state === 'cancelled';
+        const title = names[g.away] + ' at ' + names[g.home];
+        const status =
+          (label ? ', ' + label : '') + (scored ? ', ' + g.awayScore + ' to ' + g.homeScore : '');
+        const contents = (
+          <>
+            <span className="fixture-clock">
+              {label && <strong className="mono">{label}</strong>}
+              {(!disabled || !g.tipoff) && (
+                <time dateTime={g.tipoff || undefined}>{tipTime(g.tipoff)}</time>
+              )}
+            </span>
+            {scored ? (
+              <div className="fixture-scores">
+                <div>
+                  {nickname(names[g.away])}
+                  <b>{g.awayScore}</b>
+                </div>
+                <div>
+                  {nickname(names[g.home])}
+                  <b>{g.homeScore}</b>
+                </div>
+              </div>
+            ) : (
+              <div>
+                {nickname(names[g.away])} <span>@</span> {nickname(names[g.home])}
+              </div>
+            )}
+          </>
+        );
+        if (disabled)
+          return (
+            <div className="fixture-link unavailable" data-state={g.state} key={gameKey(g)}>
+              {contents}
+            </div>
+          );
+        return (
+          <a
+            key={gameKey(g)}
+            href={dateLink(listing.date, slate.week[0].date) + '&game=' + gameKey(g) + '&run=1#matchup'}
+            className="fixture-link"
+            data-state={g.state}
+            data-current={listing.feedState === 'current' && !listing.disconnected}
+            aria-label={`Simulate ${title}, ${tipTime(g.tipoff)}, ${dateLabel(listing.date)}${status}`}
+          >
+            {contents}
+            <span className="open-sim">
+              {g.state === 'final' ? 'Replay' : 'Simulate'}
+              <Icon name="expand" />
+            </span>
+          </a>
+        );
+      })}
     </div>
   );
 }
 
-function Source({ listing }: { listing: Day }) {
+export function Source({ listing }: { listing: Day }) {
+  const state = listing.disconnected
+    ? 'Disconnected · Cached'
+    : listing.feedState === 'cached'
+      ? 'Cached'
+      : listing.feedState === 'offline'
+        ? 'Offline'
+        : listing.feedState === 'saved'
+          ? 'Saved'
+          : '';
+  const updated = listing.asOf && Number.isFinite(Date.parse(listing.asOf));
   return (
-    <span>
+    <span className="score-source">
+      {state && <strong>{state} · </strong>}
       <a href={listing.url} target="_blank" rel="noreferrer">
         {listing.source} ↗
       </a>
-      {' · As of ' + gameDate(listing.asOf)}
+      {updated && (
+        <time dateTime={listing.asOf}>
+          {' · ' + gameDate(listing.asOf).split(',')[0] + ' · ' + tipTime(listing.asOf)}
+        </time>
+      )}
     </span>
   );
 }
@@ -124,7 +214,12 @@ export function Schedule({ slate, day }: { slate: Slate | null; day: string }) {
               Today
             </a>
           )}
-          <a className="icon" href={link(offset(-1))} aria-label="Previous day">
+          <a
+            className="icon"
+            aria-disabled={day <= snapshotDate}
+            href={day > snapshotDate ? link(offset(-1)) : undefined}
+            aria-label="Previous day"
+          >
             <Icon name="prev" />
           </a>
           <label className="date-control mono">
@@ -139,6 +234,7 @@ export function Schedule({ slate, day }: { slate: Slate | null; day: string }) {
               aria-label="Schedule date"
               type="date"
               value={day}
+              min={snapshotDate}
               onChange={(e) => {
                 if (e.target.value && e.target.value.length === 10) location.href = link(e.target.value);
               }}
@@ -198,6 +294,11 @@ export function Schedule({ slate, day }: { slate: Slate | null; day: string }) {
             <p className="note">Choose another date or explore the saved December 23 schedule.</p>
           )}
           <div className="actions">
+            {day !== '2026-12-24' && (
+              <a className="text-link" href="?day=2026-12-23&game=LAL-DEN#results/recap">
+                Dec 23 simulations vs finals <Icon name="arrow" />
+              </a>
+            )}
             {next ? (
               <a className="text-link" href={link(next.date)}>
                 View games for {dateLabel(next.date, 'long')} <Icon name="arrow" />
@@ -223,7 +324,10 @@ export function Schedule({ slate, day }: { slate: Slate | null; day: string }) {
           )}
           All times Eastern
         </span>
-        <span>Dec 23, 2026 NBA rosters · Synthetic stats and rotations</span>
+        <span>
+          {slate?.statsPending ? 'Box scores pending · ' : ''}Dec 23 rosters · Game-specific injury
+          reports where available
+        </span>
       </div>
     </section>
   );

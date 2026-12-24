@@ -1,23 +1,34 @@
-# NBA data options
+# NBA data sources and use
 
-Reviewed 23 December 2026. Phase 1 uses locally generated synthetic data. No provider account, key or subscription is required. No provider data was used to fit or validate this demo.
+Reviewed December 24, 2026. TENDENCY runs locally with a dated set of game logs, rosters and schedules. The local research build needs no subscription or API credentials. Public distribution and wagering use have separate rights considerations.
 
-## Recommendation
+## What powers the app
 
-Evaluate **BALLDONTLIE** first for a future public release. Its [NBA coverage and pricing](https://nba.balldontlie.io/#account-tiers) and [terms, sections 5–11](https://www.balldontlie.io/terms) fit a small research project. The free tier covers teams, players and games at five requests per minute. Individual game logs and current injury reports require at least ALL-STAR, listed at US$9.99 per month for the NBA. The separate box score endpoint and advanced stats require GOAT, listed at US$39.99 per month. Try aggregating individual game logs and reconciling them against final scores before considering that upgrade.
+| Data | Source | Coverage and refresh |
+| --- | --- | --- |
+| Player and team performance | [SportsDataverse’s ESPN player boxes](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/espn_nba_player_boxscores), team boxes, period scores and player IDs | The December 23 pregame snapshot covers 437 regular-season games and 9,613 appearances across 30 teams through December 22. The app reads the local CSV. |
+| Current team membership | [NBA.com team pages](../engine/league.py) and team game notes | [527 players on December 23](rosters.md), including two-way contracts. Membership alone cannot establish game-day availability. |
+| Live scoreboard and daily results | [ESPN scoreboard](https://www.espn.com/nba/scoreboard) and game summaries | [Automatic checks](live.md) refresh in-progress games at 30-second intervals. The service is undocumented. Completed player boxes must pass reconciliation before entering later forecasts. |
+| Saved schedule | [NBA.com’s regular-season calendar](https://cdn.nba.com/manage/2026/08/2026-27-NBA-Regular-Season-Schedule-By-Date-1.pdf) and [daily listings](https://www.nba.com/games?date=2026-12-23) | Fallback fixtures use Eastern dates and times. December 23–30 were checked on December 23. |
+| Optional fallback | [BALLDONTLIE Games](https://nba.balldontlie.io/#get-all-games) | A server-side `BALLDONTLIE_API_KEY` enables schedule requests on cache misses when ESPN is unavailable. Responses use a 15-minute cache window. |
 
-Section 6 permits caching, modeling and publishing lawfully obtained data, including derived graphics. Keep credentials private, respect plan limits and avoid implying league endorsement. Third-party rights, including rights in team logos, remain separate. Recheck permissions and pricing before launch.
+The [season import guide](hoopr.md) identifies all four release assets, their timestamps, attribution, coverage limits, exact verification command and cache location. The [importer](../scripts/import_hoopr.py) checks source digests, reconciles every team's player totals and preserves each player's team at the time of the game. A missing source or unexpected revision stops the import. Changing the schedule provider does not update player statistics or roster membership.
 
-One important gap for this matchup is timing. [Injury snapshots](https://nba.balldontlie.io/#injury-snapshots) start on November 2, 2026. They cannot establish availability for the demo's February 2026 date. In a historical test with no pregame snapshot, omit the injury input. Using who actually played would leak information.
+Team projections use historical performance including previous meetings. The [retrospective evaluation](../engine/backtest.py) reconstructs pregame samples from earlier dates. The model uses [pregame injury reports](injuries.md) and includes the [December 23 finals](finals.md) only for subsequent dates. Starting lineups and historical revisions remain unavailable. The results measure errors on completed games and do not establish profitability.
 
-## Alternatives
+## Attribution and publication
 
-- **SportsDataIO** offers [final box scores and season game logs](https://sportsdata.io/developers/api-documentation/nba). [Discovery Lab](https://discoverylab.sportsdata.io/) offers last season for free for personal research. Its [licensing FAQ](https://sportsdata.io/help/data-rights-and-licensing-questions) requires a commercial agreement for a public app, even if access is free. Ask for a quote covering model outputs, exports, attribution and retention before publishing. The [standard trial](https://sportsdata.io/developers/apis) scrambles data.
-- **Sportradar** provides [game summaries, play-by-play and on-court detail](https://developer.sportradar.com/basketball/docs/nba-ig-live-game-retrieval). This could support later lineup research. [Trial terms, section 3](https://developer.sportradar.com/sportradar-updates/page/terms-and-conditions) restrict use to internal evaluation and prohibit publication. A production agreement would need to cover the site and social graphics.
+- Data from [SportsDataverse](https://sportsdataverse.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted for TENDENCY. Credit the compilation and link to the release when sharing derived work. [SportsDataverse's data-use statement](https://github.com/sportsdataverse/sportsdataverse-data/blob/main/DATA-USE.md) covers its own work. Upstream rights remain separate.
+- [ESPN points to Disney's terms](https://support.espn.com/hc/en-us/articles/360035445091-Terms-of-Use). [Section 2 of the US terms](https://disneytermsofuse.com/english/) describes a personal, noncommercial consumer license and restrictions on copying, redistribution and automated extraction. No public data license from ESPN has been obtained.
+- [NBA.com’s terms, section 9](https://www.nba.com/termsofuse), restrict the use of NBA statistics supplied by its services, including a prohibition on gambling-related use. TENDENCY uses NBA.com for roster, status and calendar information. The performance logs come from the SportsDataverse ESPN releases and ESPN game summaries. Review those uses separately before distribution.
+- Before publishing a public or wagering-oriented service, confirm that the selected sources cover the intended display, storage, model training, evaluation, exported images and geography. Replace any source lacking the relevant rights. A free site can still require a license.
 
-## Future integration
+## Options for a future live feed
 
-1. Put a server-side adapter in front of each source, including any authorized CSV or JSON import. Map provider IDs to stable player, game and team IDs. Normalize times to UTC, preserve missing values and keep each player's team as of that game.
-2. Fetch once per refresh window with a server-held key. Cache by provider, endpoint, filters and cursor. Follow pagination to completion, back off on rate limits and store corrections separately with their first observed time. Validate final scores, shooting totals, minutes and overtime before promoting a snapshot.
-3. Pass the same dated snapshot to profiles and the simulation. Save its ID, forecast cutoff, model version, seed and predictions before tipoff. Backtests should use only revisions available by the cutoff. Keep results for every eligible game.
-4. Show source and freshness on screen and in exports. Mark stale data or report unavailable coverage explicitly. Keep demo mode separate and never silently fill a missing observation with a synthetic one.
+**BALLDONTLIE.** The [NBA account tiers](https://nba.balldontlie.io/#account-tiers) include games on the free plan. Individual game statistics and current injuries start at ALL-STAR, listed at US$9.99 per month. GOAT, listed at US$39.99 per month, adds box scores, advanced stats and historical injury snapshots. [Injury coverage](https://nba.balldontlie.io/#injury-snapshots) begins partway through November 2, 2026. Earlier games need an explicit missing-data policy.
+
+[The provider's terms, sections 2, 6 and 11](https://www.balldontlie.io/terms), address analysis, publication, lawful wagering uses and independent verification. Third-party rights remain separate. A production adapter should keep credentials on the server, follow pagination, respect request limits and preserve the first observation time of lineup changes and corrections.
+
+**SportsDataIO.** Its [licensing FAQ](https://sportsdata.io/help/data-rights-and-licensing-questions) describes agreements for public apps, modeling and betting analysis. Confirm which feeds, derived outputs and exports an agreement covers.
+
+**Sportradar.** Its [trial terms](https://developer.sportradar.com/sportradar-updates/page/terms-and-conditions) limit free access to internal evaluation. A production agreement would need to cover the intended audience and uses.

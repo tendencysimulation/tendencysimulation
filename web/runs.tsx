@@ -1,3 +1,4 @@
+import { ReportLink, status } from './availability';
 import { useState } from 'react';
 import { comma, fixed, pct, sum, matchupSummary, winPercentages, type Run, type Line } from './stats';
 import { type Analytics, type Controls, randomSeed, RunButton, ScorePanel } from './matchup';
@@ -19,8 +20,11 @@ export function Simulations({
   const { wins, rate, scores } = matchupSummary(batch);
   return (
     <div className="wrap subpage">
-      <div className="mono muted">{match.teams.map((t) => t.code).join(' vs ')} / Synthetic data</div>
+      <div className="mono muted">{match.teams.map((t) => t.code).join(' vs ')} / 2026–27 season</div>
       <h1>Simulations</h1>
+      <p className="note">
+        <ReportLink report={match.availability} />
+      </p>
       <form
         className="settings"
         onSubmit={(e) => {
@@ -70,7 +74,6 @@ export function Simulations({
           <h2>Current batch</h2>
           <div className="mono muted subtitle">
             {comma(batch.count)} games / Seed {batch.seed}
-            {batch.version === 'demo-3' && ' / v3 replay'}
           </div>
           <dl>
             {match.teams.map((t, j) => (
@@ -100,15 +103,10 @@ export function Simulations({
       <h2>Recent batches</h2>
       <p className="muted note">Up to eight seeds saved on this device for replay.</p>
       {recent.map((r) => (
-        <div className="recent" key={r.seed + '-' + r.count + '-' + !!r.legacy}>
+        <div className="recent" key={r.seed + '-' + r.count}>
           <b>{comma(r.count)} games</b>
-          <span className="mono">
-            Seed {r.seed}
-            {r.legacy && ' · v3'}
-          </span>
-          {r.seed === batch.seed &&
-          r.count === batch.count &&
-          !!r.legacy === (batch.version === 'demo-3') ? (
+          <span className="mono">Seed {r.seed}</span>
+          {r.seed === batch.seed && r.count === batch.count ? (
             <a href="#results" className="text-link">
               View <Icon name="arrow" />
             </a>
@@ -169,10 +167,20 @@ export function Results({ batch, match }: Analytics) {
   return (
     <div className="wrap subpage results">
       <div className="mono muted">
-        Synthetic data / {comma(batch.count)} simulations / Seed {batch.seed}
-        {batch.version === 'demo-3' && ' / v3 replay'}
+        2026–27 season / {comma(batch.count)} simulations / Seed {batch.seed}
       </div>
       <h1>Game results</h1>
+      <div className="tabs">
+        <a className="active" href="#results">
+          Simulated games
+        </a>
+        <a href="#results/recap">Dec 23 replay</a>
+        <a href="#results/backtest">Model backtest</a>
+      </div>
+      <p className="note">
+        <ReportLink report={match.availability} /> · * Reserve estimate for players without season
+        appearances.
+      </p>
       <div className="row result-bar">
         <form
           onSubmit={(e) => {
@@ -270,13 +278,14 @@ export function Results({ batch, match }: Analytics) {
                       <td>
                         <a className="name" href={'#players/' + p.id + '/projection'}>
                           {p.name}
+                          {!p.games.length && lines[i].min > 0 ? ' *' : ''}
                         </a>
                       </td>
                       {lines[i].min ? (
                         cells(lines[i])
                       ) : (
                         <td className="mono muted" style={{ textAlign: 'left' }} colSpan={fields.length}>
-                          DNP · Simulated rotation
+                          DNP · {status(match, team.code, p.id)} · NBA report
                         </td>
                       )}
                     </tr>
@@ -290,12 +299,14 @@ export function Results({ batch, match }: Analytics) {
                 </tfoot>
               </table>
             </div>
+            <p className="note">
+              {batch.teams[t].teamRebounds[index]} additional team rebounds not credited to players
+            </p>
           </section>
         );
       })}
       <p className="note">
-        Each row is from the same simulated game. This demo has no verified NBA results or measured
-        forecast accuracy.
+        This box score is one simulated outcome. DNP indicates zero minutes in this draw.
       </p>
     </div>
   );

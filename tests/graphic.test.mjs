@@ -26,7 +26,7 @@ test('player distribution retains all outcomes and labels a constant sample once
   assert.equal(sum(distribution(sample, false).counts), sample.length);
 });
 
-test('share copy carries the simulation disclosure, metric and sample size', () => {
+test('share copy carries the source credit, sample type, metric and size', () => {
   const d = {
     type: 'projection',
     title: 'Luka Dončić',
@@ -34,7 +34,7 @@ test('share copy carries the simulation disclosure, metric and sample size', () 
     label: 'Mean points',
     note: '10th–90th percentile · 14–36 PTS',
     value: '26.5',
-    date: 'Feb 28, 2026',
+    date: 'Dec 23, 2026',
     values: Array(1000).fill(25),
   };
   const result = postText(d);
@@ -45,12 +45,15 @@ test('share copy carries the simulation disclosure, metric and sample size', () 
     d.value,
     d.note,
     '1,000 simulations',
-    'Synthetic data',
+    'Data via SportsDataverse (CC BY 4.0)',
   ]) {
     assert.ok(result.includes(field));
   }
   assert.ok(result.length <= 280);
   const single = postText({ ...d, type: 'history', values: [25] });
-  assert.match(single, /1 demo game · Synthetic data/);
+  assert.ok(single.includes('1 game · Data via SportsDataverse (CC BY 4.0)'));
   assert.doesNotMatch(single, /simulations/);
+  const history = postText({ ...d, type: 'history', values: [12, 18, 22, 30, 26] });
+  assert.ok(history.includes('5 games · Data via SportsDataverse (CC BY 4.0)'));
+  assert.doesNotMatch(history, /simulations/);
 });

@@ -177,11 +177,13 @@ export function Share({ options, close }: { options: GraphicData[]; close: () =>
               <option key={j} value={j}>
                 {d.type === 'matchup'
                   ? 'Matchup summary'
-                  : d.title +
-                    ' · ' +
-                    (d.type === 'history' ? 'History' : 'Projection') +
-                    ' · ' +
-                    d.subtitle}
+                  : d.type === 'backtest'
+                    ? 'Backtest · Team score error'
+                    : d.title +
+                      ' · ' +
+                      (d.type === 'history' ? 'History' : 'Projection') +
+                      ' · ' +
+                      d.subtitle}
               </option>
             ))}
           </select>
@@ -224,55 +226,86 @@ export function Method({ close }: { close: () => void }) {
     <Dialog title="Methodology" onClose={close}>
       <article className="prose">
         <p className="tag">
-          <i /> Synthetic demo · Model 01
+          <i /> 2026–27 regular season · Model 2026-12-23.2
         </p>
-        <h3>What’s real here?</h3>
+        <h3>What’s in this snapshot?</h3>
         <p>
-          All games use the December 23, 2026 NBA rosters, including two-way players. The schedule comes
-          from the listed source. Team records, rotations and 40 game logs per team are synthetic. The
-          engine selects ten players per side in each draw. A DNP describes that simulation only. No
-          injury report or live score is connected. The separate Lakers–Warriors date is fictional.
-        </p>
-        <h3>One draw, one game</h3>
-        <p>
-          Each team samples a full rotation from its history, preserving 240 regulation minutes. Both
-          teams share a pace drawn from the two sets of logs. Minutes and each player’s observed
-          per-minute rates determine who takes a two, a three, a two-shot free throw trip or a turnover.
+          The December 23 pregame snapshot includes 437 completed regular-season games through December
+          22. ESPN box scores cover 9,613 appearances across all 30 teams. Stats follow players across
+          trades. Team results stay with the team that played. The Cup final is excluded.
         </p>
         <p>
-          Players convert shots at their sample rates. Each missed field goal or missed final free throw
-          produces a rebound. An offensive rebound extends play. Only a teammate can assist a made field
-          goal. A tie adds five minutes for each of the five most-used players per team until there’s a
-          winner.
+          Data from{' '}
+          <a
+            href="https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/espn_nba_player_boxscores"
+            target="_blank"
+            rel="noreferrer"
+          >
+            SportsDataverse
+          </a>{' '}
+          under{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+            CC BY 4.0
+          </a>
+          . Later dates also use all 15{' '}
+          <a href="https://www.espn.com/nba/scoreboard/_/date/20261223" target="_blank" rel="noreferrer">
+            December 23 ESPN finals
+          </a>{' '}
+          and verified finals from subsequent complete game days. Only earlier dates enter the model.
+          Live scores are shown separately. If the scoreboard cannot refresh, we label the last saved
+          data. Team rosters are still from December 23.
         </p>
-        <h3>During a run</h3>
+        <h3>How does a rematch change the forecast?</h3>
         <p>
-          The tally updates after each group of games finishes. Win rates, mean scores and player
-          averages include every game counted so far. Skipping the animation keeps the same draws.
+          We estimate offense, opponent defense, pace and home advantage from earlier games. On
+          rematches, we compare scoring in previous meetings with what the team ratings would suggest for
+          those venues. A coefficient fitted across the league determines the adjustment. The first
+          meeting gets no extra adjustment. Team scoring targets shift two- and three-point shooting
+          rates.
         </p>
-        <h3>Reading the charts</h3>
+        <h3>Who plays?</h3>
         <p>
-          Win frequency counts simulated wins including overtime. Score curves show Gaussian-smoothed
-          frequency per point using Scott’s bandwidth. Hover, touch or use arrow keys to inspect the
-          charts. Player bars use observed counts. The 10th and 90th percentiles delimit the central 80%
-          of simulated outcomes.
-        </p>
-        <p>
-          Usage estimates the share of plays a player finishes while on court using shot attempts, free
-          throw trips and turnovers, assuming steady team pace. Shooting percentages pool attempts.
-        </p>
-        <h3>Limits of this baseline</h3>
-        <p>
-          There is no fitted home advantage, injury effect, opponent-specific shooting adjustment or
-          play-by-play lineup tracking. Rates stay fixed across draws. Small splits are noisy.
-          Frequencies have no real-world calibration. More games reduce sampling noise, without
-          correcting model error.
+          Only players explicitly listed Out in the saved pregame NBA report sit. Every other roster
+          member receives at least one minute in every draw. Questionable and doubtful players are
+          included. Without a report we include everyone. This assumption can give reserves more playing
+          time than they get in real games.
         </p>
         <p>
-          Reproduce a batch using its seed and size under Simulations. Older runs marked v3 use their
-          original draw order through Replay. Results lists simulated games only. Accuracy against actual
-          NBA outcomes has yet to be measured.
+          Missed games do not reduce future minutes to zero. We estimate roles from appearances,
+          constrain each rotation to 240 minutes and redistribute shots. Players without appearances use
+          pooled rates and a reserve role based on first appearances after opening night.
         </p>
+        <h3>How does a game unfold?</h3>
+        <p>
+          Both teams share a pace draw. We sample rotations with more weight on recent games, using a
+          decay rate chosen for next-game minutes. Each team plays 240 regulation minutes. Individual
+          rates use season totals with more pooling toward league rates for small samples.
+        </p>
+        <p>
+          Possessions produce shot attempts, two-shot free throw trips or turnovers. A teammate can
+          assist a made field goal. An offensive rebound extends the possession. Some misses result in
+          team rebounds. Ties add five-minute overtimes until there’s a winner.
+        </p>
+        <h3>What do the numbers mean?</h3>
+        <p>
+          Win rates count simulated outcomes. The animation tallies completed games. Player averages
+          cover all simulations. We show season points per appearance separately from simulated points.
+          P10 to P90 spans the middle 80% of model outcomes. Score curves are smoothed. Historical
+          minutes are rounded, and pace and usage are estimates from box scores.
+        </p>
+        <h3>Limits and calibration</h3>
+        <p>
+          Pregame reports are dated snapshots. In-game injuries, late scratches, rest, precise
+          substitutions, fouls and individual defenders are not modeled. Roster membership is fixed at
+          December 23. More draws reduce sampling noise without correcting model error.
+        </p>
+        <p>
+          The retrospective test uses earlier dates only and the available corrected box scores. It
+          measures forecast error and calibration. It does not establish betting profitability.
+        </p>
+        <a className="text-link" href="#results/backtest" onClick={close}>
+          Review the backtest <Icon name="arrow" />
+        </a>
       </article>
     </Dialog>
   );

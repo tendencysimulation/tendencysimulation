@@ -3,11 +3,11 @@ import json
 import unittest
 
 import numpy as np
-from numpy.testing import assert_array_equal
+from numpy.testing import assert_allclose, assert_array_equal
 
-from . import history, simulate, simulate_chunks
-from .league import ROSTERS, TEAMS
-from .model import FIELDS, TeamModel
+from . import _fit, _team, history, simulate, simulate_chunks
+from .fit import condition, regulation
+from .model import FIELDS
 
 
 class ModelTests(unittest.TestCase):
@@ -19,6 +19,10 @@ class ModelTests(unittest.TestCase):
         for size in (100, 1_000, 10_000):
             a, b = simulate(size, 0), simulate(size, 0)
             assert_array_equal(a.ot, b.ot)
+            assert_array_equal(a.possessions, b.possessions)
+            assert_array_equal(a.reg_minutes, b.reg_minutes)
+            assert_array_equal(a.missed_final_ft, b.missed_final_ft)
+            assert_array_equal(a.team_rebounds, b.team_rebounds)
             self.assertEqual(len(a.ot), size)
             for first, second in zip(a.lines, b.lines):
                 for k in FIELDS:
@@ -39,21 +43,22 @@ class ModelTests(unittest.TestCase):
         for j, chunk in enumerate(chunks):
             span = slice(j * 250, (j + 1) * 250)
             assert_array_equal(chunk.reg_pace, self.batch.reg_pace[span])
+            assert_array_equal(chunk.ot, self.batch.ot[span])
             for i in range(2):
                 assert_array_equal(chunk.reg_minutes[i], self.batch.reg_minutes[i][span])
                 assert_array_equal(chunk.missed_final_ft[i], self.batch.missed_final_ft[i][span])
+                assert_array_equal(chunk.team_rebounds[i], self.batch.team_rebounds[i][span])
             self.assertEqual(chunk.game(249), self.batch.game(span.stop - 1))
 
-    def test_legacy_draw_order(self):
-        legacy = simulate(10_000, 42, legacy=True)
-        for batch, wins in ((self.batch, 4384), (legacy, 4386)):
-            home, away = (team["pts"].sum(1) for team in batch.lines)
-            self.assertEqual(int((home > away).sum()), wins)
-        # The old implementation used one vectorized draw per batch.
-        games = history()["teams"]
-        pace = [g["regulationPossessions"] for t in games for g in t["games"]]
-        rng = np.random.default_rng(42)
-        assert_array_equal(legacy.reg_pace, rng.choice(pace, size=10_000))
+    def test_regulation_normalizes_rounding_and_caps_players(self):
+        for original in ([40, 39, 38, 35, 35, 33, 19, 0], [52, 51, 44, 40, 28, 28, 22, 0]):
+            reduced = regulation(original)
+            self.assertEqual(reduced.sum(), 240)
+            self.assertEqual(reduced[-1], 0)
+            self.assertTrue(np.all((0 <= reduced) & (reduced <= 48)))
+        assert_array_equal(regulation([55, 54, 28, 25, 21, 0]), [48, 48, 48, 48, 48, 0])
+        with self.assertRaises(ValueError):
+            regulation([55, 50, 40, 12, 0])
 
     def test_total_minutes_and_overtime(self):
         batch = self.batch
@@ -62,27 +67,39 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(np.all(batch.lines[0]["pts"].sum(1) != batch.lines[1]["pts"].sum(1)))
         for team, rotations in zip(batch.lines, batch.reg_minutes):
             assert_array_equal(rotations.sum(1), 240)
-            assert_array_equal(np.count_nonzero(rotations, axis=1), 10)
-            assert_array_equal(np.count_nonzero(team["min"], axis=1), 10)
+            self.assertTrue(np.all((0 <= rotations) & (rotations <= 48)))
+            self.assertTrue(np.all(np.count_nonzero(rotations, axis=1) >= 5))
+            self.assertGreater(np.unique(rotations, axis=0).shape[0], 1)
             assert_array_equal(team["min"].sum(1), 240 + batch.ot * 25)
             self.assertTrue(np.all(team["min"] <= (48 + batch.ot * 5)[:, None]))
-            self.assertTrue(np.all((team["min"] - rotations) % 5 == 0))
-            self.assertGreater(np.unique(rotations, axis=0).shape[0], 1)
+            extra = team["min"] - rotations
+            assert_array_equal(np.count_nonzero(extra, axis=1), 5 * (batch.ot > 0))
+            self.assertTrue(np.all((extra == 0) | (extra == 5 * batch.ot[:, None])))
+            self.assertTrue(np.all(extra[rotations == 0] == 0))
+        overtime_pace = np.rint(batch.reg_pace * 5 / 48).astype(int)
+        assert_array_equal(batch.possessions, batch.reg_pace + overtime_pace * batch.ot)
 
-    def test_full_rosters_and_inactive_lines(self):
-        codes = list(TEAMS)
-        for a, b in zip(codes[::2], codes[1::2]):
-            for team in history(a, b)["teams"]:
-                with self.subTest(team=team["code"]):
-                    self.assertEqual(team["players"], ROSTERS[team["code"]])
-                    minutes = np.array([g["regulationMinutes"] for g in team["games"]])
-                    self.assertEqual(minutes.shape, (40, len(team["players"])))
-                    self.assertTrue(np.all(minutes.sum(0) > 0))
-                    assert_array_equal(np.count_nonzero(minutes, axis=1), 10)
-                    for game in team["games"]:
-                        for line in game["lines"]:
-                            if line["min"] == 0:
-                                self.assertFalse(any(line.values()))
+    def test_sampled_minutes_follow_availability_adjusted_rotation_templates(self):
+        match = history()
+        for i, team in enumerate(match["teams"]):
+            statuses = match["availability"]["teams"][team["code"]]
+            out = frozenset(pid for pid, status in statuses.items() if status == "Out")
+            model = _team(team["code"], out)
+            weights = match["rotationDecay"] ** np.arange(len(team["games"]) - 1, -1, -1)
+            assert_allclose(model.rotation_weights, weights / weights.sum())
+            allowed = set(map(tuple, model.rotations))
+            self.assertTrue(set(map(tuple, self.batch.reg_minutes[i])).issubset(allowed))
+
+    def test_previous_luka_absences_never_force_a_dnp(self):
+        match = history()
+        home = match["teams"][0]
+        j = next(i for i, p in enumerate(home["players"]) if p["id"] == "1629029")
+        luka = home["players"][j]
+        self.assertLess(len(luka["games"]), len(home["games"]))
+        self.assertNotEqual(match["availability"]["teams"]["LAL"].get(luka["id"]), "Out")
+        self.assertEqual(np.count_nonzero(self.batch.reg_minutes[0][:, j]), 10_000)
+        self.assertEqual(np.count_nonzero(self.batch.lines[0]["min"][:, j]), 10_000)
+        self.assertGreater(self.batch.reg_minutes[0][:, j].std(), 0)
 
     def test_box_score_accounting(self):
         batch = self.batch
@@ -105,7 +122,10 @@ class ModelTests(unittest.TestCase):
             misses = (t["fga"] - t["fgm"]).sum(1)
             rebounds = t["oreb"].sum(1) + (opp["reb"] - opp["oreb"]).sum(1)
             self.assertTrue(np.all(t["oreb"] <= t["reb"]))
-            assert_array_equal(rebounds, misses + batch.missed_final_ft[i])
+            defensive_team_boards = batch.team_rebounds[1 - i]
+            self.assertTrue(np.all(defensive_team_boards >= 0))
+            self.assertTrue(np.any(defensive_team_boards > 0))
+            assert_array_equal(rebounds + defensive_team_boards, misses + batch.missed_final_ft[i])
             self.assertTrue(np.all(opp["blk"].sum(1) <= misses))
             self.assertTrue(np.all(opp["stl"].sum(1) <= t["tov"].sum(1)))
             self.assertTrue(np.all(t["ast"].sum(1) <= t["fgm"].sum(1)))
@@ -118,52 +138,65 @@ class ModelTests(unittest.TestCase):
             for team, aggregated in zip(batch.game(n)["teams"], summary["teams"]):
                 self.assertEqual(sum(p["pts"] for p in team["lines"]), team["score"])
                 self.assertEqual(team["score"], aggregated["scores"][n])
+                self.assertEqual(team["teamRebounds"], aggregated["teamRebounds"][n])
                 self.assertEqual(len(aggregated["players"]), len(team["lines"]))
                 for player, history_row in zip(team["lines"], aggregated["players"]):
                     self.assertEqual(player, {k: v[n] for k, v in history_row.items()})
 
-    def test_synthetic_source(self):
-        teams = json.loads(json.dumps(history()))["teams"]
-        ids = [p["id"] for team in teams for p in team["players"]]
-        self.assertEqual(len(ids), len(set(ids)))
-        for team in teams:
-            games = team["games"]
-            self.assertEqual(len(games), 40)
-            self.assertEqual(sum(g["home"] for g in games), 20)
-            self.assertEqual(games[-1]["date"], "2026-02-26")
-            self.assertTrue(all(a["date"] < b["date"] for a, b in zip(games, games[1:])))
-            for g in games:
-                self.assertEqual(len(g["lines"]), len(team["players"]))
-                self.assertEqual(g["score"], sum(p["pts"] for p in g["lines"]))
-                self.assertEqual(240 + g["ot"] * 25, sum(p["min"] for p in g["lines"]))
-                self.assertNotEqual(g["score"], g["against"])
-        shared = [(a, b) for a, b in zip(teams[0]["games"], teams[1]["games"])
-                  if a["opponent"] == teams[1]["code"]]
-        self.assertEqual(len(shared), 3)
-        for a, b in shared:
-            self.assertEqual(b["opponent"], teams[0]["code"])
-            self.assertEqual(a["date"], b["date"])
-            self.assertNotEqual(a["home"], b["home"])
-            self.assertEqual(a["score"], b["against"])
-            self.assertEqual(b["score"], a["against"])
+    def test_matchup_effect_follows_prior_meetings_into_simulation(self):
+        # The Lakers have faced Denver once and Boston zero times at this cutoff.
+        paired = history()["forecast"]
+        debut = history("LAL", "BOS")["forecast"]
+        self.assertEqual(paired["meetings"], 1)
+        self.assertFalse(np.allclose(paired["scores"], paired["baselineScores"]))
+        self.assertEqual(debut["meetings"], 0)
+        self.assertEqual(debut["scores"], debut["baselineScores"])
+        self.assertFalse(np.allclose(paired["scores"], debut["scores"]))
 
-    def test_fitted_rates_and_pace(self):
-        source = history()["teams"]
-        paces = set()
-        for team in source:
-            games = team["games"]
-            fit = TeamModel.fit(games)
-            paces.update(g["regulationPossessions"] for g in games)
-            for j, _ in enumerate(team["players"]):
-                rows = [g["lines"][j] for g in games]
-                minutes = sum(p["min"] for p in rows)
-                attempts = sum(p["fga"] + p["tov"] + p["fta"] / 2 for p in rows)
-                self.assertAlmostEqual(fit.events[:, j].sum(), attempts / minutes)
-                fta = sum(p["fta"] for p in rows)
-                if fta:
-                    self.assertAlmostEqual(fit.shooting[2, j], sum(p["ftm"] for p in rows) / fta)
-        self.assertEqual(set(self.batch.reg_pace), paces)
-        self.assertGreater(len(paces), 1)
+        for opponent, forecast in (("DEN", paired), ("BOS", debut)):
+            models, paces = _fit("LAL", opponent)
+            self.assertAlmostEqual(paces.mean(), forecast["pace"])
+            self.assertGreater(paces.std(), 0)
+            for i, code in enumerate(("LAL", opponent)):
+                base = _team(code)
+                fitted = models[i]
+                neutral = condition(base, forecast["baselineScores"][i] / forecast["pace"])
+                if forecast["meetings"]:
+                    self.assertFalse(np.allclose(fitted.shooting[:2], neutral.shooting[:2]))
+                else:
+                    assert_allclose(fitted.shooting, neutral.shooting)
+                # Team scoring shifts change FG conversion, keeping intentional
+                # player shot mix, free throw accuracy and rotation probabilities.
+                assert_array_equal(fitted.events, base.events)
+                assert_array_equal(fitted.shooting[2], base.shooting[2])
+                assert_array_equal(fitted.rotation_weights, base.rotation_weights)
+                full = condition(base, forecast["scores"][i] / forecast["pace"])
+                assert_allclose(fitted.shooting, full.shooting)
+                self.assertAlmostEqual(expected_efficiency(full) * paces.mean(),
+                                       forecast["scores"][i], places=6)
+                expected_score = expected_efficiency(fitted) * paces.mean()
+                self.assertAlmostEqual(expected_score, forecast["rotationScores"][i], places=6)
+
+    def test_draw_means_track_fitted_regulation_targets(self):
+        # Account for the extra possessions in overtime when checking efficiency.
+        batch, target = self.batch, history()["forecast"]
+        self.assertAlmostEqual(batch.reg_pace.mean(), target["pace"], delta=0.35)
+        for i, team in enumerate(batch.lines):
+            efficiency = team["pts"].sum() / batch.possessions.sum()
+            self.assertAlmostEqual(efficiency * target["pace"], target["rotationScores"][i], delta=1.0)
+
+
+def expected_efficiency(model):
+    """Expected points per possession, including retained misses, rotation by rotation."""
+    predicted = []
+    for rotation in model.rotations:
+        attempts = model.events * rotation
+        converted = attempts[:3] * model.shooting
+        points = sum(weight * row.sum() for weight, row in zip((2, 3, 2), converted))
+        misses = (attempts[:3] - converted).sum()
+        possessions = attempts.sum() - misses * model.oreb
+        predicted.append(points / possessions)
+    return np.average(predicted, weights=model.rotation_weights)
 
 
 if __name__ == "__main__":

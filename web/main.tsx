@@ -1,3 +1,4 @@
+import { useSlate } from './useSlate';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Analytics } from '@vercel/analytics/react';
@@ -10,6 +11,7 @@ import {
   pct,
   comma,
   matchupSummary,
+  series,
   mean,
   describe,
   valid,
@@ -18,32 +20,38 @@ import {
   type Run,
 } from './stats';
 import { Icon, Mark, Method, Share } from './ui';
-import { Hero, Overview, randomSeed } from './matchup';
+import { Hero, Overview, randomSeed, type Replay } from './matchup';
 import { Players } from './players';
 import { Results, Simulations } from './runs';
 import { animationLimit, checkBatch, pacing, readGames, type Snapshot } from './simulation';
 import { LiveSimulation } from './live';
 import type { GraphicData } from './graphic';
 
-import { Schedule, type Slate, type Fixture, today, gameKey, gameDate, nickname } from './schedule';
+import { Backtest, Recap } from './backtest';
+import {
+  Schedule,
+  snapshotDate,
+  type Slate,
+  type Fixture,
+  today,
+  gameKey,
+  gameDate,
+  nickname,
+} from './schedule';
 
 const query = new URLSearchParams(location.search);
 const requested = query.get('day') ?? '';
 const day =
   /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(Date.parse(requested)) ? requested : today();
-const demo = query.get('demo') === '1';
 const start = query.get('start') ?? '';
 const calendar = new URLSearchParams({ day });
-if (/^\d{4}-\d{2}-\d{2}$/.test(start) && Number.isFinite(Date.parse(start)))
+if (start >= snapshotDate && /^\d{4}-\d{2}-\d{2}$/.test(start) && Number.isFinite(Date.parse(start)))
   calendar.set('start', start);
 function saved(key: string): Run[] {
   try {
-    const current = localStorage.getItem(key);
-    const raw = current ?? localStorage.getItem(key.replace('demo-4', 'demo-3'));
-    const runs: Run[] = JSON.parse(raw ?? '[]')
+    return JSON.parse(localStorage.getItem(key) ?? '[]')
       .filter(valid)
       .slice(0, 8);
-    return current === null ? runs.map((run) => ({ ...run, legacy: true })) : runs;
   } catch {
     return [];
   }
@@ -55,18 +63,37 @@ async function get<T>(path: string): Promise<T> {
 }
 const tabs = ['schedule', 'matchup', 'players', 'simulations', 'results'];
 function App() {
-  const [slate, set] = useState<Slate | null>();
+  const slate = useSlate(day, calendar, !requested);
+  const [cover, setCover] = useState<Replay>();
+  const ready = !!slate;
   useEffect(() => {
-    if (!demo)
-      get<Slate>('schedule?' + calendar)
-        .then(set)
-        .catch(() => set(null));
-  }, []);
-  if (!demo && slate === undefined) return <div className="loading mono">Loading NBA schedule…</div>;
+    if (ready && day === '2026-12-24')
+      get<{ games: Replay[] }>('recap')
+        .then((d) => setCover(d.games.find((g) => g.home === 'LAL')))
+        .catch(() => setCover(undefined));
+  }, [ready]);
+
+  if (slate === undefined) return <div className="loading mono">Loading NBA schedule…</div>;
+  const available = slate?.games.filter((g) => g.state !== 'cancelled' && g.state !== 'postponed');
   const game = query.has('game')
-    ? slate?.games.find((g) => gameKey(g) === query.get('game'))
-    : (slate?.games.find((g) => [g.home, g.away].includes('LAL')) ?? slate?.games[0]);
-  if (!demo && !game)
+    ? available?.find((g) => gameKey(g) === query.get('game'))
+    : (available?.find((g) => [g.home, g.away].includes('LAL')) ?? available?.[0]);
+  if (slate && cover && !slate.games.length && !query.has('game')) {
+    return (
+      <Workspace
+        slate={slate}
+        game={{
+          home: cover.home,
+          away: cover.away,
+          tipoff: cover.availability.tipoff,
+          reportTime: cover.availability.asOf,
+          venue: '',
+        }}
+        cover={cover}
+      />
+    );
+  }
+  if (!slate || !game)
     return (
       <>
         <header>
@@ -75,6 +102,11 @@ function App() {
             <span className="mono">NBA schedule</span>
           </div>
         </header>
+        {day < snapshotDate && (
+          <p className="wrap note">
+            Forecasts start December 23. Earlier games are included in the season data.
+          </p>
+        )}
         {query.has('game') && !!slate?.games.length && (
           <div role="alert" className="error">
             That matchup isn’t listed for this date. Choose a game below.
@@ -83,19 +115,36 @@ function App() {
         <Schedule slate={slate ?? null} day={day} />
       </>
     );
-  return <Workspace slate={slate ?? null} game={game} />;
+  return (
+    <Workspace
+      key={gameKey(game)}
+      slate={slate}
+      game={{ ...game, reportTime: slate.reportTimes[gameKey(game)] }}
+    />
+  );
 }
 
-function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
-  const key = 'tendency.demo-4.' + (game ? day + gameKey(game) : 'example');
-  const teams = game ? '?home=' + game.home + '&away=' + game.away : '';
+function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?: Replay }) {
+  const analysisDay = cover?.date ?? day;
+  const key =
+    'tendency.' +
+    slate.version +
+    '.' +
+    analysisDay +
+    gameKey(game) +
+    '.' +
+    (cover ? '2026-12-22' : slate.dataRevision) +
+    '.' +
+    (game.reportTime ?? 'pending');
+  const teams = '?home=' + game.home + '&away=' + game.away;
   const [route, to] = useState(location.hash.slice(1));
   const [match, init] = useState<Matchup>();
   const [batch, display] = useState<Batch>();
   const [recent, save] = useState(() => saved(key));
+  useEffect(() => save(saved(key)), [key]);
   const [count, setCount] = useState(recent[0]?.count ?? 10000);
   const [pending, busy] = useState(false);
-  const [progress, show] = useState<Snapshot>();
+  const [progress, show] = useState<{ match: Matchup; frame: Snapshot }>();
   const active = useRef<AbortController | null>(null);
   const [error, report] = useState(false);
   const [done, notify] = useState('');
@@ -103,7 +152,7 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
   const [options, share] = useState<GraphicData[]>([]);
   const profileGraphic = useRef<GraphicData | null>(null);
   const [page, id, mode] = route.split('/');
-  const current = tabs.includes(page) ? page : demo ? 'matchup' : 'schedule';
+  const current = tabs.includes(page) ? page : 'schedule';
   const previous = recent[0] ?? { count: 10000, seed: 42 };
   async function replay(r: Run, initial = false) {
     if (active.current) return;
@@ -111,7 +160,7 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
     active.current = animation;
     const started = performance.now();
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    const animate = !initial && !r.legacy && !reduced.matches && !document.hidden;
+    const animate = !initial && !reduced.matches && !document.hidden;
     const skip = () => {
       animation.abort();
       show(undefined);
@@ -125,26 +174,34 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
     setCount(r.count);
     try {
       const params = new URLSearchParams(teams);
-      if (r.legacy) params.set('legacy', 'true');
+      params.set('day', analysisDay);
       if (animate) params.set('stream', 'true');
       const path = 'simulate/' + r.count + '/' + r.seed + '?' + params;
-      const m = match ?? (await get<Matchup>('matchup' + (game ? teams + '&day=' + day : '')));
-      init(m);
+      const m =
+        (analysisDay === snapshotDate ? match : null) ??
+        (await get<Matchup>('matchup' + teams + '&day=' + analysisDay));
+      if (m.version !== slate.version) throw new Error('Snapshot changed');
+      if (
+        (!cover && m.dataRevision !== slate.dataRevision) ||
+        (m.availability?.asOf ?? null) !== (game.reportTime ?? null)
+      ) {
+        // A new report changes the rotation and invalidates the previous run keys.
+        location.reload();
+        return;
+      }
       const b = animate
         ? await readGames(
             await fetch('/api/' + path, { signal: AbortSignal.timeout(30000) }),
             r,
             m,
-            pacing(started, r, animation.signal, show),
+            pacing(started, r, animation.signal, (frame) => show({ match: m, frame })),
           )
         : await get<Batch>(path);
       checkBatch(b, r, m);
       if (b.count !== r.count) throw new Error('Incomplete simulation');
+      init(m);
       display(b);
-      const runs = [
-        r,
-        ...recent.filter((x) => x.seed !== r.seed || x.count !== r.count || !!x.legacy !== !!r.legacy),
-      ].slice(0, 8);
+      const runs = [r, ...recent.filter((x) => x.seed !== r.seed || x.count !== r.count)].slice(0, 8);
       save(runs);
       try {
         localStorage.setItem(key, JSON.stringify(runs));
@@ -213,19 +270,25 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
     const date = gameDate(match.tipoff);
     const [home, away] = match.teams;
     const players = match.teams.flatMap((team, t) =>
-      team.players.map((pl, p): GraphicData => {
-        const values = batch.teams[t].players[p].pts;
+      team.players.flatMap((pl, p): GraphicData[] => {
+        const values = series(batch.teams[t].players[p], 'pts', true);
+        if (!values.some((v) => v > 0)) return [];
         const { low, high } = describe(values);
-        return {
-          title: pl.name,
-          subtitle: 'Points vs ' + match.teams[1 - t].code,
-          values,
-          label: 'Mean points',
-          value: fixed(mean(values)),
-          type: 'projection',
-          date,
-          note: '10th–90th percentile · ' + fixed(low) + '–' + fixed(high) + ' PTS',
-        };
+        return [
+          {
+            title: pl.name,
+            subtitle:
+              'Points · vs ' +
+              match.teams[1 - t].code +
+              (pl.games.length ? ' · Simulation' : ' · Reserve estimate'),
+            values,
+            label: 'Mean points',
+            value: fixed(mean(values)),
+            type: 'projection',
+            date,
+            note: '10th–90th percentile · ' + fixed(low) + '–' + fixed(high) + ' PTS',
+          },
+        ];
       }),
     );
     const selected = profileGraphic.current;
@@ -265,11 +328,7 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
           <Mark />
           <nav>
             {tabs.map((t) => (
-              <a
-                key={t}
-                href={t === 'schedule' && demo ? './' : '#' + t}
-                aria-current={current === t ? 'page' : undefined}
-              >
+              <a key={t} href={'#' + t} aria-current={current === t ? 'page' : undefined}>
                 {t[0].toUpperCase() + t.slice(1)}
               </a>
             ))}
@@ -277,7 +336,7 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
           <div className="utilities">
             <button className="data" onClick={() => info(true)}>
               <i />
-              Demo model
+              Model notes
             </button>
             <button
               className="export"
@@ -300,8 +359,33 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
         </div>
       )}
       <main aria-busy={pending}>
-        {current === 'schedule' && game && slate ? (
-          <Hero game={game} names={slate.names} controls={controls} />
+        {current !== 'schedule' &&
+          !cover &&
+          match &&
+          batch &&
+          (match.dataRevision !== slate.dataRevision ||
+            (match.availability?.asOf ?? null) !== (game.reportTime ?? null)) && (
+            <div className="wrap note new-data" role="status">
+              Pregame inputs have changed. This batch uses the earlier snapshot.{' '}
+              <button
+                className="text-link"
+                disabled={pending}
+                onClick={() => replay({ seed: batch.seed, count: batch.count })}
+              >
+                Rerun with updates <Icon name="arrow" />
+              </button>
+            </div>
+          )}
+        {current === 'schedule' ? (
+          <Hero
+            game={game}
+            names={slate.names}
+            controls={controls}
+            cover={cover}
+            slate={slate}
+            latestStats={slate.latestStats}
+            liveGame={game}
+          />
         ) : match && batch ? (
           current === 'players' ? (
             <Players
@@ -311,9 +395,20 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
           ) : current === 'simulations' ? (
             <Simulations {...{ match, batch, recent, controls, replay }} />
           ) : current === 'results' ? (
-            <Results key={batch.count + ':' + batch.seed} {...{ match, batch }} />
+            id === 'recap' ? (
+              <Recap match={match} graphic={profileGraphic} />
+            ) : id === 'backtest' ? (
+              <Backtest match={match} graphic={profileGraphic} />
+            ) : (
+              <Results key={batch.count + ':' + batch.seed} {...{ match, batch }} />
+            )
           ) : (
-            <Overview {...{ match, batch, controls }} />
+            <Overview
+              {...{ match, batch, controls }}
+              liveGame={cover ? undefined : game}
+              latestStats={slate.latestStats}
+              slate={cover ? undefined : slate}
+            />
           )
         ) : pending ? (
           <div className="loading mono">Computing matchup…</div>
@@ -322,7 +417,19 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
       </main>
       <footer>
         <div className="wrap row">
-          <span className="mono">Dec 23, 2026 NBA rosters · Synthetic stats</span>
+          <span className="mono">
+            <a
+              href="https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/espn_nba_player_boxscores"
+              target="_blank"
+              rel="noreferrer"
+            >
+              ESPN via SportsDataverse ↗
+            </a>{' '}
+            ·{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+              CC BY 4.0
+            </a>
+          </span>
           <button className="text-link" onClick={() => info(true)}>
             Methodology <Icon name="expand" />
           </button>
@@ -333,10 +440,10 @@ function Workspace({ slate, game }: { slate: Slate | null; game?: Fixture }) {
           {done}
         </div>
       )}
-      {progress && match && (
+      {progress && (
         <LiveSimulation
-          match={match}
-          progress={progress}
+          match={progress.match}
+          progress={progress.frame}
           count={count}
           skip={() => {
             active.current?.abort();
@@ -354,5 +461,5 @@ createRoot(document.getElementById('root')!).render(
   <>
     <App />
     <Analytics />
-  </>
+  </>,
 );

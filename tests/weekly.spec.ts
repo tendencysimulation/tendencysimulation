@@ -37,21 +37,27 @@ test('the week lists all eight dates, tipoffs and off-days without running a mod
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('old saved seeds replay with their own draw order beside new runs', async ({ page }) => {
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'tendency.demo-3.2026-12-23LAL-DEN',
-      JSON.stringify([{ count: 100, seed: 88 }]),
-    ),
-  );
-  await page.goto(day + '#simulations');
-  await expect(page.locator('.fixture .subtitle')).toContainText('v3 replay');
+test('previous engine seeds stay isolated and current season runs replay', async ({ page }) => {
+  await page.addInitScript(() => {
+    for (const version of ['demo-3', 'demo-4']) {
+      localStorage.setItem(
+        'tendency.' + version + '.2026-12-23LAL-DEN',
+        JSON.stringify([{ count: 100, seed: 88 }]),
+      );
+    }
+  });
+  await page.goto(day + '&game=LAL-DEN#simulations');
+  await expect(page.locator('.fixture .subtitle')).toHaveText('10,000 games / Seed 42');
+  await expect(page.locator('.recent')).toHaveCount(1);
+  const original = await page.locator('.fixture dd').allTextContents();
+  await page.getByLabel('Simulation count').selectOption('100');
   await page.getByLabel('Random seed', { exact: true }).fill('88');
   await page.locator('.run').click();
   await expect(page.locator('.fixture .subtitle')).toHaveText('100 games / Seed 88');
   await expect(page.locator('.recent')).toHaveCount(2);
   await page.getByRole('button', { name: 'Replay' }).click();
-  await expect(page.locator('.fixture .subtitle')).toContainText('v3 replay');
+  await expect(page.locator('.fixture .subtitle')).toHaveText('10,000 games / Seed 42');
+  await expect(page.locator('.fixture dd')).toHaveText(original);
 });
 
 test.describe('animated simulation', () => {
@@ -61,7 +67,7 @@ test.describe('animated simulation', () => {
     page,
     request,
   }) => {
-    await page.goto(day + '#simulations');
+    await page.goto(day + '&game=LAL-DEN#simulations');
     await page.getByLabel('Random seed', { exact: true }).fill('98765');
     await page.evaluate(() => {
       const frames: { n: number; percentages: string[]; scores: string[]; stats: string[] }[] = [];

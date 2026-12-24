@@ -1,12 +1,10 @@
 # TENDENCY
 
-An NBA schedule and Monte Carlo simulator. Pick a date, select a game, then inspect its team scores, player distributions or any individual box score. No accounts or payments are required.
-
-**The schedule and the model have different sources.** The saved calendar contains NBA fixtures. All games use the [December 23, 2026 NBA rosters](docs/rosters.md), including two-way players. The game logs, team records, rotations and projected results are synthetic. A win percentage describes this simulator alone. It has no measured forecasting accuracy.
+Local NBA research app for the 2026–27 season. Browse all 30 teams, simulate a scheduled game and compare the model with recorded box scores. The browser uses React, Vite and TypeScript. FastAPI and NumPy run the simulation. Dated CSV and JSON files keep inputs and results auditable without a database or an account.
 
 ## Run locally
 
-Use Python 3.12, Node.js 24 and pnpm 11. From the repository root in Windows PowerShell:
+Use Python 3.12, a recent Node.js release with native TypeScript support (24 or 26), and pnpm. From the project root on Windows, run the following commands in PowerShell.
 
 ```powershell
 py -3.12 -m venv .venv
@@ -16,56 +14,58 @@ pnpm build
 .venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8080
 ```
 
-Open [TENDENCY](http://127.0.0.1:8080). If this workspace already has the installed environment and build, only the last command is needed. On macOS or Linux, create the environment with `python3.12 -m venv .venv` and use `.venv/bin/python` in place of the Windows executable. The frontend build type-checks the React code and bundles the fonts locally.
+On macOS or Linux use `python3 -m venv .venv` and `.venv/bin/python` for the Python commands. Open [TENDENCY](http://127.0.0.1:8080/) or start at one of the saved research views.
 
-For frontend development, start the same Python service on port 8000 with `--reload` and run `pnpm dev` in a second terminal. Vite proxies API requests from [port 5173](http://127.0.0.1:5173). Stop each server with Ctrl+C.
+- [December 23 replay](http://127.0.0.1:8080/?day=2026-12-23&game=LAL-DEN#results/recap) compares all 15 games with 10,000 simulations each, including minutes and player errors.
+- [Lakers vs Nuggets](http://127.0.0.1:8080/?day=2026-12-23&game=LAL-DEN#matchup) shows the pregame model, report, matchup history and rotations.
+- [Dončić’s projection](http://127.0.0.1:8080/?day=2026-12-23&game=LAL-DEN#players/1629029/projection) compares his season, last ten games, prior opponent sample and simulated distribution.
+- [Model backtest](http://127.0.0.1:8080/?day=2026-12-23&game=LAL-DEN#results/backtest) includes the entire preceding 95-game test period.
 
-## Try it
+For hot reload, run the same uvicorn command with `--port 8000 --reload` and run `pnpm dev` in another terminal. Vite proxies the API. For an HTTPS host, set `PUBLIC_ORIGIN` before building to make the preview image URL absolute.
 
-- [December 23, 2026](http://127.0.0.1:8080/?day=2026-12-23) contains 15 games. The date strip shows the selected starting day plus the next seven days. Choose **Full week** to see all 59 games for December 23–30 together, including a separate off-day listing for December 24. Dates and tipoffs use Eastern time. Select any game to run a simulation. Each fixture has its own URL and recent batches.
-- **Run simulation** uses 100, 1,000 or 10,000 draws. Watch the cumulative win frequencies, scores and player averages as games arrive. The display takes approximately 1.6, 3 or 5.4 seconds respectively after the first group arrives, with a nine-second animation limit from the start of the request. Slow network or engine work can continue after the animation closes. Use **Skip animation** or Escape to go straight to the final result when ready. Reduced motion bypasses animation.
-- [Boston vs Portland](http://127.0.0.1:8080/?day=2026-12-23&game=BOS-POR#matchup) is a non-Lakers example. The home team is on the left in the simulator. Schedule rows use away @ home.
-- [Lakers vs Warriors](http://127.0.0.1:8080/?demo=1#matchup) uses a fictional matchup date and the same December roster snapshot. Under Simulations, enter seed 42 and 10,000 games. The current engine returns 4,384 Lakers wins. Previously saved v3 runs retain their original draw order through Replay.
-- Players covers every rostered player in the selected game. Switch between history and simulation. Filter the 40-game sample by last 5, 10 or 20, full season, opponent, home or away. Select a statistic, inspect the chart with a pointer or arrow keys, and move the threshold to count below, equal and above outcomes.
-- Results offers indexed navigation, a random game and a search for overtime when present. Swipe wide box scores horizontally on mobile. This is a simulation viewer. There is no real-game backtest yet.
-- Export renders a matchup, player projection or filtered history locally at 1600 × 900, 1200 × 1200 or 1080 × 1350. Copy X post copies factual text only. If clipboard access fails, select the text manually. No posting integration is installed.
+## Explore
 
-## Calendar and provenance
+- The calendar uses Eastern dates and shows a day plus seven days ahead, including off-days. Select a fixture to run it. The model supports dates from December 23 through the saved season calendar. December 24 features the previous night’s replay.
+- [Automatic updates](docs/live.md) show tipoff changes, quarter clocks, scores and finals. An active game triggers a check every 30 seconds. Each complete, verified day becomes available to later simulations. The pregame batch stays fixed until you choose to rerun it.
+- View either roster, game logs, shooting splits, minutes, usage, points plus rebounds and assists, and filters for opponent, venue and sample size. Set a threshold to count outcomes above, equal to or below it.
+- Choose 100, 1,000 or 10,000 games. The running scores, win frequencies, trace and player stats come from completed batches. The animation normally takes about 1–3 seconds. Escape, reduced motion or a hidden tab skip it. Network and processing times vary.
+- Enter an unsigned 32-bit seed under Simulations. Up to eight runs are remembered per fixture and snapshot on this browser. Every game in the active run can be inspected under Results, including overtime.
+- Export a matchup, player, history or evaluation graphic as a local 1600 × 900, 1200 × 1200 or 1080 × 1350 PNG. Copy the suggested post without publishing it.
 
-[The NBA’s initial 2026–27 schedule](https://cdn.nba.com/manage/2026/08/2026-27-NBA-Regular-Season-Schedule-By-Date-1.pdf) supplies the 1,200 rows in [data/schedule.csv](data/schedule.csv). It was released August 13, 2026. Dates can change. Games from [December 23](https://www.nba.com/games?date=2026-12-23) through [December 30](https://www.nba.com/games?date=2026-12-30) were checked against NBA.com’s daily listings on December 23. The December 23 calendar grid confirms December 24 as an off-day. Saved dates run October 20 through April 11. The December 4–11 Cup scheduling window is unavailable in that release. The app distinguishes unavailable dates from confirmed off-days. The calendar reports scheduled starts, with no live scores or game status.
+## Data and reproducibility
 
-`GET /api/schedule?day=2026-12-25&start=2026-12-23` returns the selected day and a `week` array of eight calendar dates. Omit `start` to begin with the selected day. Only the selected date queries the optional provider. Other dates use the saved calendar and each includes its source where known. Unknown game lists are null and confirmed off-days have an empty list.
+The [season input](docs/hoopr.md) contains 437 completed regular-season games and 9,613 appearances through December 22. The [December 23 finals](docs/finals.md) add 15 games and 343 appearances **only for later dates**. The server appends subsequent complete days to its local archive. All dates use the [December 23 roster](docs/rosters.md) with 527 players. Transactions and lineups still require a separate source.
 
-An optional server-side [BALLDONTLIE games adapter](https://nba.balldontlie.io/#get-all-games) takes precedence when the process environment contains `BALLDONTLIE_API_KEY`. Supply credentials through your server environment only. Never place a key in the client or in a Vite variable. The adapter requests a single day, caches for up to 15 minutes, and rejects partial pages or invalid fixtures. On failure, the saved NBA schedule is used where covered and the source changes visibly. Configuring this key does **not** import real player statistics. See [provider research](docs/providers.md) before public deployment. No provider subscription is required to use the saved schedule.
+The [injury adapter](docs/injuries.md) looks for the exact game’s NBA report. Every roster member receives minutes in every simulation unless listed Out. Unresolved statuses are included. Without a report, all players are included and the interface discloses that assumption. Players without season appearances receive a labeled reserve estimate. This policy can spread minutes more widely than a real game does.
 
-## Model and implementation
+No API key is required. To run from local snapshots, set `TENDENCY_OFFLINE=1` before starting FastAPI. An optional server variable, `BALLDONTLIE_API_KEY`, enables fallback schedule retrieval. Never include it in client files.
 
-[Full model notes](engine/MODEL.md) document assumptions, equations and inputs. Each team resamples a complete regulation rotation. Both share one pace draw. Per-minute action rates fitted from the demo logs allocate two- and three-point attempts, free throw trips and turnovers. Conditional binomial draws decide makes. Misses feed a rebound pool. An offensive rebound extends play. A teammate can receive an assist on a made field goal. Ties add separate five-minute overtime periods.
+The [model notes](engine/MODEL.md) explain the fitted inputs and constraints. Both the [historical test](docs/backtest.md) and [December 23 comparison](docs/finals.md) are retrospective reconstructions. These results cannot establish a gambling advantage or calibrated real-world probabilities. Review the [data provider and usage restrictions](docs/providers.md) before any public or wagering-related deployment. No such license or deployment is included.
 
-Python and NumPy calculate every box score. The FastAPI server sends a compressed, column-oriented batch to React. The same index identifies the same game across every series. The client computes frequencies, histograms, linear percentiles and population standard deviations from those values. Score curves are Gaussian kernel estimates using Scott’s bandwidth. The chart’s y-axis shows smoothed percent per point. Player bars are empirical counts or frequencies.
+## Verify and reproduce
 
-Animated runs request `?stream=true` on the simulation endpoint. The engine generates 10, 20 or 40 groups, each with complete games including overtime. [The stream reader](web/simulation.ts) validates and appends these groups in order. Every displayed number comes from completed games. A partial or failed response cannot replace the previous batch. The regular JSON endpoint follows the same simulation order as the streamed version.
-
-- [server.py](server.py) serves the compiled site, the schedule and the simulation API. See [interactive endpoint documentation](http://127.0.0.1:8080/docs).
-- [engine/](engine/) separates the demonstration generator and league catalog from fitted parameters and simulation logic.
-- [web/](web/) contains React and TypeScript, CSS, SVG charts and the Canvas renderer. No external font or image requests are needed.
-- Each browser stores up to eight run configurations per game. The server caches the last four batches in memory. To replay after eviction, preserve the matchup, count, seed, model and NumPy versions. There is no permanent prediction archive.
-
-## Verify
-
-With the production build running on port 8080:
+Run the web server on 8080 for browser tests. Playwright uses Edge on Windows. Alternatively install Chromium with `pnpm exec playwright install chromium` and set `BROWSER_CHANNEL=chromium`.
 
 ```powershell
-.venv\Scripts\python.exe -m unittest discover -v
+.venv\Scripts\python.exe -m unittest discover -q
 pnpm test
 pnpm e2e
 ```
 
-Playwright uses Edge on Windows. On other systems run `pnpm exec playwright install chromium` first. Set `BROWSER_CHANNEL` or `BASE_URL` to change the test browser or server. The suite checks scoring, minutes, rebounds, assist eligibility, overtime, deterministic replay, API responses, daily games, responsive layouts, threshold math, player filters and real PNG downloads.
+The following commands are optional. The first three verify the source files using the local cache or network. Release assets can change and the pinned check rejects a different digest. The last two rebuild the saved evaluations, so preserve the old reports before changing model or data versions.
 
-## Limits and next steps
+```powershell
+.venv\Scripts\python.exe scripts/import_hoopr.py --check
+.venv\Scripts\python.exe -m scripts.import_injuries 2026-12-10 2026-12-23 --check
+.venv\Scripts\python.exe scripts/import_finals.py --check
+.venv\Scripts\python.exe -m engine.backtest
+.venv\Scripts\python.exe -m engine.recap
+```
 
-1. Obtain rights-cleared, timestamped player and rotation data. Replace synthetic inputs through a validated adapter and handle missing observations explicitly. Synthetic game logs depend on the selected opponent. The roster snapshot is fixed for every date.
-2. Save each forecast before tipoff. Run chronological backtests against simple baselines, including misses, error metrics, interval coverage and calibration. Larger runs reduce random sampling noise without correcting bias.
-3. Validate lineup, availability, rest and opponent effects before adding scenarios. The current model has no confirmed injuries, minute limits, lineup overlap or fitted home advantage.
-4. Before hosting, review schedule redistribution permissions, set `PUBLIC_ORIGIN` to the final HTTPS origin before building for absolute social preview metadata, and add rate limiting, job isolation and durable storage. The current generic preview is a labeled sample export. No public deployment, AI research service or paid infrastructure is included.
+Restart the server after replacing a snapshot. Change `engine.VERSION` when changing the model or its historical inputs. Keep the release files and exact dependencies for replay.
+
+## Recommended next work
+
+1. Confirm production data rights and automate roster transactions. Persist daily archives across server replacements and archive forecasts before tipoff.
+2. Evaluate the full-roster rule against confirmed rotation and lineup data over a larger prospective sample. Track errors for starters, reserves and returns from injury separately.
+3. Test additional matchup variables on later dates. The existing prior-meeting adjustment slightly worsened regulation score error in the rematch test. Validate any changes before promoting them.

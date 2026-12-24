@@ -1,4 +1,4 @@
-"""Possession accounting and NumPy draws shared by the fixture and forecast."""
+"""Paired possession, box score and overtime accounting for one forecast."""
 from dataclasses import dataclass
 from typing import Any
 
@@ -22,32 +22,10 @@ class TeamModel:
     stolen: float
     blocked: float
 
-    @classmethod
-    def fit(cls, games):
-        """Fit from observed totals, never the fixture's generating parameters."""
-        totals = {key: np.array([[line[key] for line in game["lines"]] for game in games]).sum(0)
-                  for key in FIELDS}
-        minutes = totals["min"]
-        twos = totals["fga"] - totals["tpa"]
-        events = np.stack([twos, totals["tpa"], totals["fta"] / 2, totals["tov"]])
-        makes = np.stack([totals["fgm"] - totals["tpm"], totals["tpm"], totals["ftm"]])
-        # Assist allocation later excludes the shooter. Normalize for the
-        # fraction of team makes on which each passer is at least eligible.
-        eligible = 1 - totals["fgm"] / totals["fgm"].sum()
-        assists = ratio(totals["ast"], eligible)
-        counts = np.stack([totals["oreb"], totals["reb"] - totals["oreb"], assists,
-                           totals["stl"], totals["blk"]])
-        misses = (twos + totals["tpa"] - totals["fgm"]).sum()
-        return cls(
-            np.array([game["regulationMinutes"] for game in games]),
-            ratio(events, minutes),
-            ratio(makes, np.stack([twos, totals["tpa"], totals["fta"]])),
-            ratio(counts, minutes),
-            totals["oreb"].sum() / (misses + sum(g["missedFinalFT"] for g in games)),
-            totals["ast"].sum() / totals["fgm"].sum(),
-            totals["stl"].sum() / sum(g["opponentTurnovers"] for g in games),
-            totals["blk"].sum() / sum(g["opponentMisses"] for g in games),
-        )
+    # Preserve the original fixture helper's uniform rotation draws and full
+    # rebound allocation. Season fits explicitly supply both estimates.
+    rotation_weights: np.ndarray | None = None
+    player_rebound: float = 1.0   # Fraction of non-offensive boards credited to a player
 
 
 def split(rng, totals, weights):
@@ -61,6 +39,7 @@ class Period:
     lines: dict[str, np.ndarray]
     missed_final_ft: np.ndarray
     weights: np.ndarray
+    team_rebounds: np.ndarray
 
 
 def offense(rng, possessions, model, minutes):
@@ -103,7 +82,7 @@ def offense(rng, possessions, model, minutes):
     lines = dict(min=minutes, pts=2 * fgm + fgm3 + ftm, tov=tov, fga=pairs + treys,
                  fgm=fgm, tpa=treys, tpm=fgm3, fta=free, ftm=ftm, ast=assists,
                  oreb=split(rng, oreb, weights[0]))
-    return Period(lines, misses_ft, weights)
+    return Period(lines, misses_ft, weights, np.zeros(n, dtype=int))
 
 
 def play_period(rng, possessions, models, minutes):
@@ -115,7 +94,9 @@ def play_period(rng, possessions, models, minutes):
         mine = period.lines
         misses = (opp["fga"] - opp["fgm"]).sum(1)
         dreb = misses + other.missed_final_ft - opp["oreb"].sum(1)
-        mine["reb"] = mine["oreb"] + split(rng, dreb, period.weights[1])
+        credited = rng.binomial(dreb, models[1 - i].player_rebound)
+        period.team_rebounds = dreb - credited
+        mine["reb"] = mine["oreb"] + split(rng, credited, period.weights[1])
         steals = rng.binomial(opp["tov"].sum(1), model.stolen)
         blocks = rng.binomial(misses, model.blocked)
         mine["stl"] = split(rng, steals, period.weights[3])
@@ -127,6 +108,7 @@ def play_period(rng, possessions, models, minutes):
 class Batch:
     lines: list[dict[str, np.ndarray]]
     missed_final_ft: list[np.ndarray]
+    team_rebounds: list[np.ndarray]
     ot: np.ndarray
     possessions: np.ndarray
     reg_pace: np.ndarray
@@ -141,6 +123,7 @@ class Batch:
                    for i in teams],
             missed_final_ft=[np.concatenate([b.missed_final_ft[i] for b in chunks])
                              for i in teams],
+            team_rebounds=[np.concatenate([b.team_rebounds[i] for b in chunks]) for i in teams],
             ot=np.concatenate([b.ot for b in chunks]),
             possessions=np.concatenate([b.possessions for b in chunks]),
             reg_pace=np.concatenate([b.reg_pace for b in chunks]),
@@ -154,6 +137,7 @@ class Batch:
             "lines": [dict(zip(FIELDS, row)) for row in
                       zip(*(team[k][index].tolist() for k in FIELDS))],
             "missedFinalFT": int(self.missed_final_ft[i][index]),
+            "teamRebounds": int(self.team_rebounds[i][index]),
             "regulationMinutes": self.reg_minutes[i][index].tolist(),
         }
 
@@ -166,18 +150,18 @@ class Batch:
 
     def summary(self) -> dict[str, Any]:
         return {"teams": [
-            {"scores": team["pts"].sum(1).tolist(),
+            {"scores": team["pts"].sum(1).tolist(), "teamRebounds": self.team_rebounds[i].tolist(),
              "players": [{k: team[k][:, j].tolist() for k in FIELDS}
-                         for j in range(team["pts"].shape[1])]} for team in self.lines]}
+                         for j in range(team["pts"].shape[1])]} for i, team in enumerate(self.lines)]}
 
 
 def play(rng, models, pace):
     """Simulate a batch with shared tempo and separate five-minute overtimes."""
     n = len(pace)
-    mins = [rng.choice(m.rotations, n) for m in models]
+    mins = [rng.choice(m.rotations, n, p=m.rotation_weights) for m in models]
     periods = play_period(rng, pace, models, mins)
     batch = Batch([p.lines for p in periods], [p.missed_final_ft for p in periods],
-                  np.zeros(n, dtype=int), pace.copy(), pace, [m.copy() for m in mins])
+                  [p.team_rebounds for p in periods], np.zeros(n, dtype=int), pace.copy(), pace, [m.copy() for m in mins])
     a, b = batch.lines
     tied = np.flatnonzero(a["pts"].sum(1) == b["pts"].sum(1))
     while len(tied):
@@ -194,6 +178,7 @@ def play(rng, models, pace):
         periods = play_period(rng, extra, models, overtime)
         for i, period in enumerate(periods):
             batch.missed_final_ft[i][tied] += period.missed_final_ft
+            batch.team_rebounds[i][tied] += period.team_rebounds
             for key in FIELDS:
                 batch.lines[i][key][tied] += period.lines[key]
         tied = tied[a["pts"][tied].sum(1) == b["pts"][tied].sum(1)]

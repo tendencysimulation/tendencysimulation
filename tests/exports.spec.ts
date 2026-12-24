@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect, type Page } from '@playwright/test';
 
+const fixture = '/?day=2026-12-23&game=LAL-DEN';
+const credit = 'Data via SportsDataverse (CC BY 4.0)';
+
 // Keep share tests isolated from the machine's real clipboard.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -20,7 +23,7 @@ async function checkCopy(page: Page) {
   await expect(dialog.getByRole('status')).toHaveText('Post copied');
   const post = await page.locator('html').getAttribute('data-copied-post');
   expect(post).toContain('TENDENCY');
-  expect(post).toContain('Synthetic data');
+  expect(post).toContain(credit);
   expect(post!.length).toBeLessThanOrEqual(280);
   await dialog.getByText('Suggested post').click();
   await expect(dialog.getByRole('paragraph')).toHaveText(post!);
@@ -47,13 +50,14 @@ async function checkPNG(page: Page, type: string, width: number, height: number)
 test('matchup exports all three PNG sizes and copies the displayed simulation result', async ({
   page,
 }) => {
-  await page.goto('/?demo=1#matchup');
+  await page.goto(fixture + '#matchup');
   await expect(page.getByRole('link', { name: 'Tendency home' })).toHaveText('TENDENCY');
   const winRate = await page.locator('.win-freq b').first().innerText();
   await expect(page.locator('img')).toHaveCount(0);
   await page.getByRole('button', { name: 'Export graphic', exact: true }).click();
   const post = await checkCopy(page);
-  expect(post).toMatch(/(Lakers|LAL) vs (Warriors|GSW)/);
+  expect(post).toMatch(/(Lakers|LAL) vs (Nuggets|DEN)/);
+  expect(post).toContain('Dec 23, 2026');
   expect(post).toContain(winRate);
   expect(post).toContain('10,000 simulations');
   for (const [width, height] of [
@@ -68,20 +72,21 @@ test('matchup exports all three PNG sizes and copies the displayed simulation re
 });
 
 test('profile history exports the selected sample, player and metric', async ({ page }) => {
-  await page.goto('/?demo=1#players');
+  await page.goto(fixture + '#players');
   await page.getByRole('button', { name: 'Last 5', exact: true }).click();
   await page.getByLabel('Statistic', { exact: true }).selectOption({ label: 'Assists' });
   const player = await page.getByRole('heading', { level: 1 }).innerText();
   await expect(page.locator('img')).toHaveCount(0);
   const assists = await page.getByRole('table').locator('tbody tr td:nth-child(6)').allTextContents();
-  expect(assists).toHaveLength(5);
+  expect(assists).toEqual(['7', '11', '4', '8', '11']);
   const mean = assists.reduce((total, n) => total + Number(n), 0) / assists.length;
   await page.getByRole('button', { name: 'Export player graphic' }).click();
   const post = await checkCopy(page);
   expect(post).toContain(player);
   expect(post).toContain('Assists · Last 5');
   expect(post).toContain('Mean AST · ' + mean.toFixed(1));
-  expect(post).toContain('5 demo games');
+  expect(post).toContain('5 games');
+  expect(post).toContain('Through Dec 22, 2026');
   expect(post).not.toContain('simulations');
   await checkPNG(page, 'history', 1200, 1200);
 });
@@ -89,7 +94,7 @@ test('profile history exports the selected sample, player and metric', async ({ 
 test('clipboard denial leaves the selected player projection available for manual copying', async ({
   page,
 }) => {
-  await page.goto('/?demo=1#matchup');
+  await page.goto(fixture + '#matchup');
   await page.evaluate(() => {
     navigator.clipboard.writeText = async () => {
       throw new DOMException('Denied', 'NotAllowedError');
@@ -103,6 +108,6 @@ test('clipboard denial leaves the selected player projection available for manua
   const post = dialog.getByRole('paragraph');
   await expect(post).toBeVisible();
   await expect(post).toContainText('Mean points');
-  await expect(post).toContainText('Synthetic data');
+  await expect(post).toContainText(credit);
   await checkPNG(page, 'projection', 1080, 1350);
 });

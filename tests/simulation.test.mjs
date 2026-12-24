@@ -5,7 +5,7 @@ import { readGames, pacing } from '../web/simulation.ts';
 
 const run = { seed: 7, count: 4 };
 const match = {
-  version: 'demo-4',
+  version: '2026-12-23.2',
   teams: ['BOS', 'POR'].map((code) => ({ code, players: [{}] })),
 };
 function group(home, away) {
@@ -15,12 +15,16 @@ function group(home, away) {
         .filter((k) => k !== 'pra')
         .map((k) => [k, [0, 0]]),
     );
-    return { scores, players: [{ ...player, pts: scores, ast: [1, 2], reb: [3, 5] }] };
+    return {
+      scores,
+      teamRebounds: [3, 2],
+      players: [{ ...player, min: [34, 35], pts: scores, ast: [1, 2], reb: [3, 5] }],
+    };
   });
   return {
     seed: 7,
     count: 2,
-    version: 'demo-4',
+    version: '2026-12-23.2',
     home: 'BOS',
     away: 'POR',
     teams,
@@ -70,8 +74,11 @@ test('short, malformed, mismatched and extra streams cannot become saved simulat
     line(first),
     line(first) + line(second).slice(0, -4),
     line(first) + line({ ...second, seed: 6 }),
-    line(first) + line({ ...second, version: 'demo-3' }),
+    line(first) + line({ ...second, version: '2026-12-23.1' }),
     line(first) + line({ ...second, ot: [] }),
+    line(first) + line({ ...second, day: '2026-12-24' }),
+    line(first) + line({ ...second, reportTime: 'stale' }),
+    line(first) + line({ ...second, dataRevision: 'stale' }),
     line(first) + line(second) + line(first),
   ]) {
     await assert.rejects(readGames(new Response(data), run, match, async () => {}));

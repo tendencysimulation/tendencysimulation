@@ -1,5 +1,5 @@
 export type GraphicData = {
-  type: 'matchup' | 'projection' | 'history';
+  type: 'matchup' | 'projection' | 'history' | 'backtest';
   title: string;
   subtitle: string;
   value: string;
@@ -19,8 +19,9 @@ const mono = '"IBM Plex Mono", Consolas, monospace';
 
 function sample(d: GraphicData) {
   const n = d.values.length.toLocaleString('en-US');
+  if (d.type === 'backtest') return n + ' backtested games';
   if (d.type !== 'history') return n + ' simulations';
-  return n + (d.values.length === 1 ? ' demo game' : ' demo games');
+  return n + (d.values.length === 1 ? ' game' : ' games');
 }
 
 export function postText(d: GraphicData): string {
@@ -30,7 +31,7 @@ export function postText(d: GraphicData): string {
     d.label + ' · ' + d.value,
     d.note,
     '',
-    'TENDENCY · ' + sample(d) + ' · Synthetic data',
+    'TENDENCY · ' + sample(d) + ' · Data via SportsDataverse (CC BY 4.0)',
   ].join('\n');
 }
 
@@ -87,7 +88,7 @@ export function drawGraphic(canvas: HTMLCanvasElement, d: GraphicData) {
   const extra = wide ? 0 : H - 1200;
   const pad = wide ? 72 : 60;
   const right = W - pad;
-  const history = d.type === 'history';
+  const history = d.type === 'history' || d.type === 'backtest';
   const margin = d.type === 'matchup';
   c.save();
   c.setTransform(canvas.width / W, 0, 0, canvas.width / W, 0, 0);
@@ -180,7 +181,7 @@ export function drawGraphic(canvas: HTMLCanvasElement, d: GraphicData) {
   }
   rect(pad, H - 123, W - 2 * pad, 3);
   rect(pad, H - 77, 20, 20, orange);
-  text('SYNTHETIC DEMO DATA', pad + 36, H - 56, 32, 498, 500, ink, 'left', true);
+  text('SPORTSDATAVERSE · CC BY 4.0', pad + 36, H - 56, 30, wide ? 670 : 545, 500, ink, 'left', true);
   text(d.date.toUpperCase(), right, H - 56, 32, 490, 500, ink, 'right', true);
   c.restore();
 }

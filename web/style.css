@@ -514,7 +514,11 @@ tr:has(.name):hover {
 .projections {
   margin-top: 15px;
 }
-.projections td:nth-child(2) {
+.projections :is(th, td):nth-child(2) {
+  color: var(--muted);
+  border-right: 1px solid var(--line);
+}
+.projections td:nth-child(3) {
   font-weight: 500;
 }
 .projections td:last-child {
@@ -1115,6 +1119,10 @@ footer button {
   display: grid;
   place-items: center;
   border-color: var(--line);
+}
+.calendar .icon[aria-disabled='true'] {
+  opacity: 0.38;
+  cursor: default;
 }
 .calendar .text-link {
   margin-right: 18px;

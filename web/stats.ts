@@ -18,45 +18,85 @@ export const labels = {
 export type Stat = keyof typeof labels;
 export type Line = Record<Exclude<Stat, 'pra'>, number>;
 export type PlayerBatch = { [K in keyof Line]: number[] };
-export type Player = { id: string; name: string; position: string; number: string; twoWay: boolean };
 export type Game = {
+  gameId: string;
   date: string;
+  team: string;
   home: boolean;
   opponent: string;
   score: number;
   against: number;
   ot: number;
-  lines: Line[];
   regulationPossessions: number;
-  possessions: number;
+  teamPlays: number;
+};
+export type Appearance = Game & { line: Line };
+export type Player = {
+  id: string;
+  name: string;
+  position: string;
+  number: string;
+  twoWay: boolean;
+  games: Appearance[];
 };
 export type Team = { code: string; name: string; games: Game[]; players: Player[] };
+export type Availability = {
+  asOf: string;
+  source: string;
+  teams: Record<string, Record<string, string>>;
+};
 export type Matchup = {
+  dataRevision: string;
+  availability: Availability | null;
+  day: string;
   rosterDate: string;
   rosterSources: string[];
   teams: Team[];
   source: string;
+  dataUrl: string;
+  lastGameDate: string;
+  sampleSize: number;
+  rotationDecay: number;
+  forecast: {
+    scores: number[];
+    baselineScores: number[];
+    rotationScores: number[];
+    pace: number;
+    meetings: number;
+  };
+  validation: {
+    n: number;
+    start: string;
+    end: string;
+    mae: number;
+    baselineMae: number;
+    naiveMae: number;
+    marginMae: number;
+    baselineMarginMae: number;
+    rematches: number;
+    rematchMae: number;
+    rematchBaselineMae: number;
+  };
   version: string;
   tipoff: string;
   venue: string;
   asOf: string;
 };
-export type Run = { count: number; seed: number; legacy?: boolean };
+export type Run = { count: number; seed: number };
 export type Batch = Run & {
+  dataRevision: string;
+  day: string;
+  reportTime: string | null;
   home: string;
   away: string;
-  teams: { scores: number[]; players: PlayerBatch[] }[];
+  teams: { scores: number[]; teamRebounds: number[]; players: PlayerBatch[] }[];
   ot: number[];
   possessions: number[];
   version: string;
 };
 export const counts = [100, 1000, 10000];
 export const valid = (run: Run) =>
-  counts.includes(run.count) &&
-  Number.isInteger(run.seed) &&
-  run.seed >= 0 &&
-  run.seed <= 4294967295 &&
-  (run.legacy === undefined || typeof run.legacy === 'boolean');
+  counts.includes(run.count) && Number.isInteger(run.seed) && run.seed >= 0 && run.seed <= 4294967295;
 export const comma = (n: number) => n.toLocaleString('en-US');
 export const fixed = (n: number) => n.toFixed(1);
 export const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);
@@ -69,8 +109,16 @@ export function winPercentages(rate: number) {
 }
 export const abbr = (k: Stat) => (k === 'tpm' ? '3PM' : k === 'tpa' ? '3PA' : k.toUpperCase());
 export const metric = (l: Line, k: Stat) => (k === 'pra' ? l.pts + l.reb + l.ast : l[k]);
-export const series = (l: PlayerBatch, k: Stat) =>
-  k === 'pra' ? l.pts.map((p, i) => p + l.reb[i] + l.ast[i]) : l[k];
+export function series(l: PlayerBatch, k: Stat, playedOnly = false) {
+  const values = k === 'pra' ? l.pts.map((p, i) => p + l.reb[i] + l.ast[i]) : l[k];
+  return playedOnly ? values.filter((_, i) => l.min[i] > 0) : values;
+}
+// Season PPG uses appearances. Compare it with positive-minute draws, keeping
+// scoreless games and distinguishing a missing sample from a true zero.
+export function perAppearance(l: PlayerBatch, key: Stat) {
+  const values = series(l, key, true);
+  return values.length ? mean(values) : null;
+}
 export const record = (team: Team) => {
   const w = team.games.filter((g) => g.score > g.against).length;
   return w + '–' + (team.games.length - w);
@@ -118,19 +166,19 @@ export function histogram(columns: number[][], width: number) {
   );
   return bins;
 }
-export function sample(team: Team, opponent: string, filter: string) {
-  if (filter === 'vs') return team.games.filter((g) => g.opponent === opponent);
-  if (filter === 'home' || filter === 'away')
-    return team.games.filter((g) => g.home === (filter === 'home'));
-  return team.games.slice(-Number(filter));
+export function sample(player: Player, opponent: string, filter: string) {
+  // The player's chronological log follows trades and excludes DNPs at ingest.
+  // A confirmed appearance can show zero minutes after source rounding.
+  const games = player.games;
+  if (filter === 'vs') return games.filter((g) => g.opponent === opponent);
+  if (filter === 'home' || filter === 'away') return games.filter((g) => g.home === (filter === 'home'));
+  return filter === 'season' ? games : games.slice(-Number(filter));
 }
-export function usage(games: Game[], player: number) {
-  // All free throw trips in this model have exactly two attempts.
-  const plays = (l: Line) => l.fga + l.fta / 2 + l.tov;
-  const used = sum(games.map((g) => plays(g.lines[player])));
-  const exposed = sum(
-    games.map((g) => (sum(g.lines.map(plays)) * g.lines[player].min) / (48 + 5 * g.ot)),
-  );
+export function usage(games: Appearance[]) {
+  // Approximate on-court team plays by each game's fraction of minutes played.
+  if (games.some((g) => !(g.teamPlays > 0))) return '—';
+  const used = sum(games.map(({ line }) => line.fga + 0.44 * line.fta + line.tov));
+  const exposed = sum(games.map((g) => (g.teamPlays * g.line.min) / (48 + 5 * g.ot)));
   return exposed ? pct(used / exposed) : '—';
 }
 export function shooting(lines: Line[], made: keyof Line, attempts: keyof Line) {

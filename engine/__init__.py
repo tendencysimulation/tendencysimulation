@@ -1,47 +1,91 @@
-"""Public interface for the synthetic matchup engine."""
+"""Season-based forecasts for the 30 active rosters."""
 from collections.abc import Iterator
 from functools import lru_cache
 
 import numpy as np
 
-from .fixture import synthetic_history
-from .league import TEAMS
-from .model import Batch, TeamModel, play
+from .availability import lookup, unavailable
+from .fit import efficiency, fit_players, fit_team, learn_decay, prepare_match
+from .league import ROSTER_DATE, ROSTERS, TEAMS
+from .model import Batch, play
+from .season import DATA_URL, data_revision, profile, season, snapshot
+from .teamfit import fit_context
 
-# These draw sizes are part of the demo-4 replay contract.
 CHUNK_SIZE = {100: 10, 1_000: 50, 10_000: 250}
+VERSION = "2026-12-23.2"
 
 
-@lru_cache(maxsize=12)
-def history(home: str = "LAL", away: str = "GSW"):
-    """Read-only by convention. The synthetic source is deterministic."""
-    return synthetic_history(home, away)
+def validate_pair(home, away):
+    if home == away or home not in TEAMS or away not in TEAMS:
+        raise ValueError("Select two different NBA teams.")
+
+
+@lru_cache(maxsize=4)
+def fit_league(updated=False):
+    data = season(updated)
+    return fit_context(data.fixtures), fit_players(data), learn_decay(data)
+
+
+@lru_cache(maxsize=100)
+def _team(code, out=frozenset(), updated=False):
+    _, rates, decay = fit_league(updated)
+    return fit_team(season(updated), code, [p["id"] for p in ROSTERS[code]], rates, decay, out)
+
+
+def history(home: str = "LAL", away: str = "DEN", day: str = ROSTER_DATE,
+            report=None, revision=None):
+    validate_pair(home, away)
+    updated = snapshot(day, revision)
+    data = season(updated)
+    context, _, decay = fit_league(updated)
+    report = report or lookup(day, home, away)
+    models, _ = _fit_snapshot(home, away, updated, exclusions(report, home, away))
+    forecast = context.forecast(home, away)
+    forecast["rotationScores"] = [efficiency(m) * forecast["pace"] for m in models]
+    return dict(teams=[profile(home, updated), profile(away, updated)], forecast=forecast,
+                availability=report, day=day,
+                validation=context.validation, sampleSize=len(data.fixtures), rotationDecay=decay,
+                lastGameDate=data.fixtures[-1]["date"], source="SportsDataverse",
+                dataUrl=DATA_URL, asOf=updated.as_of, dataRevision=updated.revision)
+
+
+def exclusions(report, home, away):
+    return tuple(unavailable(report, team) for team in (home, away))
+
+
+def _fit(home, away, day=ROSTER_DATE, excluded=None, revision=None):
+    validate_pair(home, away)
+    if excluded is None:
+        excluded = exclusions(lookup(day, home, away), home, away)
+    return _fit_snapshot(home, away, snapshot(day, revision), excluded)
 
 
 @lru_cache(maxsize=32)
-def _fit(home, away):
-    teams = history(home, away)["teams"]
-    models = [TeamModel.fit(team["games"]) for team in teams]
-    # Both participants' histories are represented equally, including shared games.
-    pace = [g["regulationPossessions"] for team in teams for g in team["games"]]
-    return models, pace
+def _fit_snapshot(home, away, updated, excluded):
+    context, _, _ = fit_league(updated)
+    active = [_team(team, out, updated) for team, out in zip((home, away), excluded)]
+    return prepare_match([_team(t, updated=updated) for t in (home, away)],
+                         [season(updated).teams[t] for t in (home, away)],
+                         context.forecast(home, away), active)
 
 
-def simulate_chunks(count: int, seed: int, home: str = "LAL", away: str = "GSW",
-                    *, legacy: bool = False) -> Iterator[Batch]:
-    """Draw only when requested, preserving one RNG stream across the run."""
+def draw(rng, models, paces, n):
+    values = rng.choice(paces, n)
+    return play(rng, models, np.floor(values + rng.random(n)).astype(int))
+
+
+def simulate_chunks(count: int, seed: int, home: str = "LAL", away: str = "DEN",
+                    day: str = ROSTER_DATE, excluded=None, revision=None) -> Iterator[Batch]:
     if type(count) is not int or count not in CHUNK_SIZE:
         raise ValueError("Count must be 100, 1000 or 10000")
     if type(seed) is not int or not 0 <= seed < 2**32:
         raise ValueError("Seed must be an unsigned 32-bit integer")
-    models, pace = _fit(home, away)
+    models, pace = _fit(home, away, day, excluded, revision)
     rng = np.random.default_rng(seed)
-    size = count if legacy else CHUNK_SIZE[count]
-    return (play(rng, models, rng.choice(pace, size=size)) for _ in range(count // size))
+    size = CHUNK_SIZE[count]
+    return (draw(rng, models, pace, size) for _ in range(count // size))
 
 
-def simulate(count: int, seed: int, home: str = "LAL", away: str = "GSW",
-             *, legacy: bool = False) -> Batch:
-    """Use the same draw order as the stream. Legacy replays use one vectorized draw."""
-    chunks = simulate_chunks(count, seed, home, away, legacy=legacy)
-    return next(chunks) if legacy else Batch.combine(list(chunks))
+def simulate(count: int, seed: int, home: str = "LAL", away: str = "DEN",
+             day: str = ROSTER_DATE, excluded=None, revision=None) -> Batch:
+    return Batch.combine(list(simulate_chunks(count, seed, home, away, day, excluded, revision)))

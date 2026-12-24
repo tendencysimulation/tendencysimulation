@@ -46,6 +46,19 @@ test('a player’s PRA distribution combines stats within each simulation', () =
   assert.equal(metric(line, 'ast'), 11);
 });
 
+test('conditional draws exclude DNPs and keep zero outcomes when the player played', () => {
+  const draws = {
+    min: [0, 15, 0, 23, 1],
+    pts: [0, 0, 0, 9, 0],
+    reb: [0, 4, 0, 3, 0],
+    ast: [0, 1, 0, 2, 0],
+  };
+  assert.deepEqual(series(draws, 'pts'), [0, 0, 0, 9, 0]);
+  assert.deepEqual(series(draws, 'pts', true), [0, 9, 0]);
+  assert.deepEqual(series(draws, 'pra', true), [5, 14, 0]);
+  assert.deepEqual(series({ min: [0], pts: [0] }, 'pts', true), []);
+});
+
 test('summaries use interpolated percentiles and population SD without reordering games', () => {
   const data = Object.freeze([30, 0, 10, 20]);
   const stats = describe(data);
@@ -81,34 +94,43 @@ test('histograms align integer ranges across teams and retain empty bins', () =>
   for (const team of [0, 1]) assert.equal(sum(bins.map((b) => b.counts[team])), 10000);
 });
 
-test('history filters keep chronological order and select the correct population', () => {
-  const team = {
+test('team record counts results and history filters select player appearances across trades', () => {
+  const player = {
     games: Array.from({ length: 24 }, (_, i) => ({
-      id: i,
+      gameId: String(i),
+      team: i < 20 ? 'LAC' : 'DEN',
+      line: { min: i === 23 ? 0 : 29 },
       opponent: i % 6 === 0 ? 'GSW' : 'DAL',
       home: i % 2 === 1,
       score: i < 14 ? 110 : 95,
       against: 100,
     })),
   };
-  assert.equal(record(team), '14–10');
+  assert.equal(record({ games: player.games.slice(20) }), '0–4');
   for (const n of [5, 10, 20]) {
-    assert.deepEqual(sample(team, 'GSW', String(n)), team.games.slice(24 - n));
+    assert.deepEqual(sample(player, 'GSW', String(n)), player.games.slice(24 - n));
   }
-  assert.deepEqual(sample(team, 'GSW', 'season'), team.games);
+  assert.deepEqual(sample(player, 'GSW', 'season'), player.games);
   assert.deepEqual(
-    sample(team, 'GSW', 'vs').map((g) => g.id),
-    [0, 6, 12, 18],
+    sample(player, 'GSW', 'vs').map((g) => g.gameId),
+    ['0', '6', '12', '18'],
   );
-  assert.deepEqual(sample(team, 'BOS', 'vs'), []);
+  assert.deepEqual(sample(player, 'BOS', 'vs'), []);
+  assert.deepEqual(sample({ games: [] }, 'BOS', 'season'), []);
   assert.deepEqual(
-    sample(team, 'GSW', 'home'),
-    team.games.filter((g) => g.home),
+    sample(player, 'GSW', 'home'),
+    player.games.filter((g) => g.home),
   );
   assert.deepEqual(
-    sample(team, 'GSW', 'away'),
-    team.games.filter((g) => !g.home),
+    sample(player, 'GSW', 'away'),
+    player.games.filter((g) => !g.home),
   );
+  const lastFive = sample(player, 'GSW', '5');
+  assert.deepEqual(
+    lastFive.map((g) => g.team),
+    ['LAC', 'DEN', 'DEN', 'DEN', 'DEN'],
+  );
+  assert.equal(lastFive.at(-1).line.min, 0);
 });
 
 test('shooting percentages pool attempts and distinguish missing attempts from misses', () => {
@@ -121,24 +143,22 @@ test('shooting percentages pool attempts and distinguish missing attempts from m
   assert.equal(shooting([{ ftm: 0, fta: 0 }], 'ftm', 'fta'), '—');
 });
 
-test('usage weights team opportunities by playing time including overtime', () => {
+test('usage weights free throws by 0.44 and team plays by court time including overtime', () => {
   const games = [
     {
       ot: 0,
-      lines: [
-        { min: 24, fga: 12, fta: 4, tov: 1 },
-        { fga: 78, fta: 6, tov: 4 },
-      ],
+      teamPlays: 99.4,
+      line: { min: 24, fga: 12, fta: 4, tov: 1 },
     },
     {
       ot: 1,
-      lines: [
-        { min: 53, fga: 8, fta: 4, tov: 2 },
-        { fga: 85, fta: 10, tov: 8 },
-      ],
+      teamPlays: 109.16,
+      line: { min: 53, fga: 8, fta: 4, tov: 2 },
     },
   ];
-  // 27 plays used out of 50 regulation and 110 overtime-game opportunities.
-  assert.equal(usage(games, 0), '16.9%');
-  assert.equal(usage([], 0), '—');
+  // 26.52 estimated plays used out of 49.7 + 109.16 opportunities.
+  assert.equal(usage(games), '16.7%');
+  assert.equal(usage([]), '—');
+  assert.equal(usage([{ ot: 0, line: { min: 0, fga: 0, fta: 0, tov: 0 }, teamPlays: 98 }]), '—');
+  assert.equal(usage([{ ...games[0], teamPlays: 0 }]), '—');
 });

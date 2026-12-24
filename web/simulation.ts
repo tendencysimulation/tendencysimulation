@@ -1,16 +1,27 @@
-import { labels, matchupSummary, mean, type Batch, type Matchup, type Run, type Line } from './stats.ts';
+import {
+  labels,
+  matchupSummary,
+  perAppearance,
+  type Batch,
+  type Matchup,
+  type Run,
+  type Line,
+} from './stats.ts';
 
 const boxKeys = Object.keys(labels).filter((key) => key !== 'pra') as (keyof Line)[];
 export const liveKeys = ['pts', 'reb', 'ast'] as const;
 
-export function snapshot(batch: Batch) {
+type Checkpoint = { completed: number; rate: number };
+
+export function snapshot(batch: Batch, history: readonly Checkpoint[] = []) {
   const { rate, scores } = matchupSummary(batch);
   return {
     completed: batch.count,
     scores,
     rate,
+    trace: [...history, { completed: batch.count, rate }],
     players: batch.teams.map((team) =>
-      team.players.slice(0, 5).map((player) => liveKeys.map((stat) => mean(player[stat]))),
+      team.players.slice(0, 5).map((player) => liveKeys.map((stat) => perAppearance(player, stat))),
     ),
   };
 }
@@ -19,7 +30,10 @@ export type Snapshot = ReturnType<typeof snapshot>;
 
 export function checkBatch(b: Batch, run: Run, match: Matchup) {
   if (
-    b.version !== (run.legacy ? 'demo-3' : match.version) ||
+    b.version !== match.version ||
+    b.day !== match.day ||
+    b.dataRevision !== match.dataRevision ||
+    (b.reportTime ?? null) !== (match.availability?.asOf ?? null) ||
     b.seed !== run.seed ||
     b.home !== match.teams[0].code ||
     b.away !== match.teams[1].code ||
@@ -32,6 +46,7 @@ export function checkBatch(b: Batch, run: Run, match: Matchup) {
     b.teams.some(
       (team, t) =>
         team.scores.length !== b.count ||
+        team.teamRebounds.length !== b.count ||
         team.players.length !== match.teams[t].players.length ||
         team.players.some((p) => boxKeys.some((key) => p[key].length !== b.count)),
     )
@@ -49,6 +64,7 @@ function append(result: Batch, part: Batch) {
   part.teams.forEach((team, t) => {
     const target = result.teams[t];
     target.scores.push(...team.scores);
+    target.teamRebounds.push(...team.teamRebounds);
     team.players.forEach((player, p) => {
       for (const k of boxKeys) target.players[p][k].push(...player[k]);
     });
@@ -64,6 +80,7 @@ export async function readGames(
   if (!response.ok || !response.body) throw new Error('Simulation unavailable');
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let result: Batch | undefined;
+  let trace: Checkpoint[] = [];
   let pending = '';
   try {
     while (true) {
@@ -77,7 +94,9 @@ export async function readGames(
         if (result) append(result, part);
         else result = part;
         if (result.count > run.count) throw new Error('Extra games in stream');
-        await update(snapshot(result));
+        const frame = snapshot(result, trace);
+        trace = frame.trace;
+        await update(frame);
       }
     }
     if (pending || result?.count !== run.count) throw new Error('Incomplete stream');
@@ -91,7 +110,7 @@ export const animationLimit = 9000;
 // Pace the incoming results from the first draw, within a fixed wall-clock
 // budget. A slow stream renders on arrival without accumulating extra delays.
 export function pacing(start: number, run: Run, skip: AbortSignal, render: (data: Snapshot) => void) {
-  const duration = run.count === 10000 ? 5400 : run.count === 1000 ? 3000 : 1600;
+  const duration = run.count === 10000 ? 3100 : run.count === 1000 ? 1700 : 1000;
   let first: number | undefined;
   return async (data: Snapshot) => {
     const now = performance.now();

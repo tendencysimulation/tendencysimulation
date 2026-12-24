@@ -1,10 +1,21 @@
+import { Rotation, ReportLink, status } from './availability';
 import { useMemo, useState } from 'react';
 import { ScoreChart } from './charts';
 import { CountSelect, Icon, TeamSwitch } from './ui';
-import { gameDate, nickname, tipTime, type Fixture } from './schedule';
+import {
+  gameDate,
+  gameStatus,
+  hasScore,
+  nickname,
+  tipTime,
+  Source,
+  type Fixture,
+  type Slate,
+} from './schedule';
 import {
   comma,
   mean,
+  perAppearance,
   fixed,
   winPercentages,
   record,
@@ -57,16 +68,22 @@ function Projections({ match, batch }: Analytics) {
   const [team, set] = useState(0);
   const { players } = match.teams[team];
   const stats = batch.teams[team].players;
+  const starters = players
+    .map((p, i) => ({ p, i }))
+    .filter(({ p }) => status(match, match.teams[team].code, p.id) !== 'Out')
+    .slice(0, 5);
   return (
     <section className="projection-panel">
       <div className="row">
         <h2>Player projections</h2>
         <TeamSwitch teams={match.teams} value={team} set={set} />
       </div>
+      <p className="muted projection-note">Season PPG vs simulated PTS, REB and AST</p>
       <table className="projections">
         <thead>
           <tr>
             <th>Player</th>
+            <th title="Season points per appearance">PPG</th>
             <th>PTS</th>
             <th>REB</th>
             <th>AST</th>
@@ -74,7 +91,7 @@ function Projections({ match, batch }: Analytics) {
           </tr>
         </thead>
         <tbody>
-          {players.slice(0, 5).map((p, i) => (
+          {starters.map(({ p, i }) => (
             <tr key={p.id}>
               <td>
                 <a className="name" href={'#players/' + p.id + '/projection'}>
@@ -82,9 +99,13 @@ function Projections({ match, batch }: Analytics) {
                   {p.name}
                 </a>
               </td>
-              {[stats[i].pts, stats[i].reb, stats[i].ast].map((arr, j) => (
-                <td key={j}>{fixed(mean(arr))}</td>
-              ))}
+              <td title={p.games.length + ' season appearances'}>
+                {p.games.length ? fixed(mean(p.games.map((g) => g.line.pts))) : '—'}
+              </td>
+              {(['pts', 'reb', 'ast'] as const).map((key) => {
+                const value = perAppearance(stats[i], key);
+                return <td key={key}>{value === null ? '—' : fixed(value)}</td>;
+              })}
               <td>
                 <Icon name="next" size={13} />
               </td>
@@ -92,19 +113,41 @@ function Projections({ match, batch }: Analytics) {
           ))}
         </tbody>
       </table>
-      <a className="text-link" href={'#players/' + players[0].id + '/projection'}>
+      <a className="text-link" href={'#players/' + starters[0].p.id + '/projection'}>
         View all players <Icon name="arrow" />
       </a>
     </section>
   );
 }
 
+export type Replay = {
+  home: string;
+  away: string;
+  date: string;
+  actual: number[];
+  forecast: number[];
+  availability: { tipoff: string; asOf: string };
+};
+type ScoreProps = { liveGame?: Fixture; latestStats?: string; slate?: Slate };
 export function Hero(
-  props: { controls: Controls } & (Analytics | { game: Fixture; names: Record<string, string> }),
+  props: { controls: Controls } & ScoreProps &
+    (Analytics | { game: Fixture; names: Record<string, string>; cover?: Replay }),
 ) {
   const { count, setCount, run, pending } = props.controls;
   const featured = 'game' in props;
-  const fixture = featured ? props.game : props.match;
+  const cover = featured ? props.cover : undefined;
+  const current = cover ? undefined : (props.liveGame ?? (featured ? props.game : undefined));
+  const fixture = current ?? (featured ? props.game : props.match);
+  const listing =
+    props.slate &&
+    (!current?.tipoff || gameDate(current.tipoff) === gameDate(props.slate.date + 'T12:00:00Z'))
+      ? props.slate
+      : undefined;
+  const label = current ? gameStatus(current, listing) : '';
+  const scored = current && hasScore(current);
+  const lastStats = featured
+    ? (props.latestStats ?? props.slate?.latestStats)
+    : props.match.lastGameDate;
   const teams = featured
     ? [props.game.home, props.game.away].map((code) => ({ code, name: props.names[code] }))
     : props.match.teams;
@@ -113,7 +156,7 @@ export function Hero(
   return (
     <section
       className={featured ? 'hero feature' : 'hero'}
-      aria-label="Matchup and simulated win frequencies"
+      aria-label={cover ? 'Simulated scores and final result' : 'Matchup and simulated win frequencies'}
     >
       <svg
         className="court"
@@ -135,7 +178,7 @@ export function Hero(
         <div className="date mono">
           {featured && (
             <>
-              Featured game <span>/</span>{' '}
+              {cover ? 'Final · Replay' : 'Featured game'} <span>/</span>{' '}
             </>
           )}
           {fixture.tipoff && (
@@ -176,6 +219,20 @@ export function Hero(
           ))}
           <span className="vs">vs</span>
         </h1>
+        {current && label && (
+          <div
+            className="outlook actual-score"
+            data-state={current.state}
+            data-current={listing?.feedState === 'current' && !listing.disconnected}
+            role="status"
+          >
+            <div className="score-now">
+              <b>{scored && current.homeScore}</b>
+              <span className="mono">{label}</span>
+              <b>{scored && current.awayScore}</b>
+            </div>
+          </div>
+        )}
         {summary && (
           <div className="outlook">
             <div className="row win-freq">
@@ -188,32 +245,83 @@ export function Hero(
             </div>
             <div className="row score-pair">
               <b>{fixed(summary.scores[0])}</b>
-              <span className="mono">Projected score</span>
+              <span className="mono">{scored ? 'Pregame mean' : 'Projected score'}</span>
               <b>{fixed(summary.scores[1])}</b>
             </div>
           </div>
         )}
-        <form
-          className="run-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            run();
-          }}
-        >
-          <CountSelect value={count} set={setCount} disabled={pending} />
-          <RunButton pending={pending} />
-        </form>
-        <p className="disclosure">Dec 23, 2026 rosters · Synthetic stats</p>
+        {cover ? (
+          <>
+            <div className="outlook cover">
+              <div className="row win-freq">
+                <b>{cover.actual[0]}</b>
+                <span className="mono">Final score</span>
+                <b>{cover.actual[1]}</b>
+              </div>
+              <div className="row score-pair">
+                <b>{fixed(cover.forecast[0])}</b>
+                <span className="mono">Simulated mean</span>
+                <b>{fixed(cover.forecast[1])}</b>
+              </div>
+            </div>
+            <div className="run-form">
+              <a className="primary" href="#results/recap">
+                Compare all 15 games <Icon name="arrow" />
+              </a>
+            </div>
+            <p className="disclosure">Dec 23 replay · 10,000 simulations per game · Seed 42</p>
+          </>
+        ) : (
+          <>
+            <form
+              className="run-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                run();
+              }}
+            >
+              <CountSelect value={count} set={setCount} disabled={pending} />
+              <RunButton pending={pending} />
+            </form>
+            <div className="disclosure score-disclosure">
+              {featured ? (
+                <span>
+                  {scored ? 'Pregame simulation' : '2026–27 season'}
+                  {lastStats && ' · Stats through ' + gameDate(lastStats + 'T12:00:00Z')}
+                  {props.slate?.statsPending && ' · New box scores pending'}
+                </span>
+              ) : (
+                <ReportLink report={props.match.availability} />
+              )}
+              {listing && <Source listing={listing} />}
+              {scored && current.gameId && /^\d+$/.test(current.gameId) && (
+                <a
+                  href={'https://www.espn.com/nba/boxscore/_/gameId/' + current.gameId}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Box score ↗
+                </a>
+              )}
+            </div>
+          </>
+        )}
       </div>
     </section>
   );
 }
 
-export function Overview({ match, batch, controls }: { controls: Controls } & Analytics) {
+export function Overview({
+  match,
+  batch,
+  controls,
+  ...scores
+}: { controls: Controls } & Analytics & ScoreProps) {
   return (
     <>
-      <Hero {...{ match, batch, controls }} />
+      <Hero {...{ match, batch, controls }} {...scores} />
       <div className="wrap">
+        <Rotation match={match} />
         <div className="columns first">
           <ScorePanel match={match} batch={batch} />
           <Projections match={match} batch={batch} />
@@ -221,7 +329,6 @@ export function Overview({ match, batch, controls }: { controls: Controls } & An
         <div className="batch-bar row">
           <div className="mono">
             <span>Monte Carlo</span> / {comma(batch.count)} simulations / Seed {batch.seed}
-            {batch.version === 'demo-3' && ' / v3 replay'}
           </div>
           <a className="text-link" href="#results">
             Inspect games <Icon name="arrow" />
@@ -231,7 +338,7 @@ export function Overview({ match, batch, controls }: { controls: Controls } & An
           <section>
             <div className="row">
               <h2>Team comparison</h2>
-              <span className="mono muted">40 demo games</span>
+              <span className="mono muted">2026–27</span>
             </div>
             <table className="comparison">
               <thead>
@@ -243,9 +350,15 @@ export function Overview({ match, batch, controls }: { controls: Controls } & An
                 </tr>
               </thead>
               <tbody>
+                <tr>
+                  <td>Games played</td>
+                  {match.teams.map((t) => (
+                    <td key={t.code}>{t.games.length}</td>
+                  ))}
+                </tr>
                 {(['score', 'against', 'regulationPossessions'] as const).map((k, j) => (
                   <tr key={k}>
-                    <td>{['Points scored', 'Points allowed', 'Regulation possessions'][j]}</td>
+                    <td>{['Points scored', 'Points allowed', 'Est. pace per 48'][j]}</td>
                     {match.teams.map((t) => (
                       <td key={t.code}>{fixed(mean(t.games.map((g) => g[k])))}</td>
                     ))}
@@ -260,25 +373,77 @@ export function Overview({ match, batch, controls }: { controls: Controls } & An
               </tbody>
             </table>
           </section>
-          <section className="fixture">
-            <h2>Game details</h2>
-            <dl>
-              {[
-                [match.venue ? 'Venue' : 'Home team', match.venue || match.teams[0].name],
-                ['Roster date', 'Dec 23, 2026'],
-                ['Rotation', '10 simulated participants per team'],
-                ['Statistics', match.source],
-                ['Demo history ends', 'Feb 26, 2026 · 11:59 PM PT'],
-              ].map(([k, v]) => (
-                <div key={k}>
-                  <dt>{k}</dt>
-                  <dd>{v}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+          <PriorMeetings match={match} />
         </div>
       </div>
     </>
+  );
+}
+
+function PriorMeetings({ match }: { match: Matchup }) {
+  const [home, away] = match.teams;
+  const past = home.games.filter((g) => g.opponent === away.code).reverse();
+  const { forecast: f } = match;
+  return (
+    <section className="prior">
+      <div className="row">
+        <h2>Head-to-head</h2>
+        <span className="mono muted">
+          {past.length} {past.length === 1 ? 'meeting' : 'meetings'}
+        </span>
+      </div>
+      <table className="comparison">
+        <thead>
+          <tr>
+            <th>Regulation model</th>
+            <th>{home.code}</th>
+            <th>{away.code}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Team ratings only</td>
+            {f.baselineScores.map((v, i) => (
+              <td key={i}>{fixed(v)}</td>
+            ))}
+          </tr>
+          <tr>
+            <td>With prior meetings</td>
+            {f.scores.map((v, i) => (
+              <td key={i}>{fixed(v)}</td>
+            ))}
+          </tr>
+          <tr>
+            <td>With availability</td>
+            {f.rotationScores.map((v, i) => (
+              <td key={i}>{fixed(v)}</td>
+            ))}
+          </tr>
+          {past.map((g) => (
+            <tr key={g.gameId}>
+              <td>
+                <a
+                  target="_blank"
+                  rel="noreferrer"
+                  href={'https://www.espn.com/nba/boxscore/_/gameId/' + g.gameId}
+                >
+                  {gameDate(g.date + 'T12:00:00Z').split(',')[0]} · Final {g.ot ? g.ot + 'OT' : ''} ↗
+                </a>
+              </td>
+              <td>{g.score}</td>
+              <td>{g.against}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="note">
+        {past.length
+          ? 'The adjustment uses earlier scoring against this opponent. It did not improve average error in the rematch test.'
+          : 'First meeting this season. The model uses team ratings, venue and estimated pace.'}
+      </p>
+      <a href="#results/backtest" className="text-link">
+        View model backtest <Icon name="arrow" />
+      </a>
+    </section>
   );
 }

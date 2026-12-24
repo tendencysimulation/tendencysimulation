@@ -1,0 +1,126 @@
+/* Keep real scores together and separate from model estimates. */
+.actual-score .score-now {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.score-now b {
+  font-size: clamp(27px, 2.5vw, 40px);
+  font-weight: 640;
+  letter-spacing: -0.055em;
+}
+.score-now b:first-child {
+  text-align: left;
+}
+.score-now b:last-child {
+  text-align: right;
+}
+.actual-score + .outlook {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.score-disclosure {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 18px;
+  padding-inline: 10px;
+  line-height: 1.5;
+}
+.score-source strong {
+  color: #a44222;
+  font-weight: 600;
+}
+.score-source time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.score-source a:hover {
+  color: var(--ink);
+}
+.fixture-clock {
+  display: grid;
+  flex: none;
+  gap: 5px;
+}
+.fixture-clock strong {
+  font-size: clamp(10px, 0.85vw, 13px);
+  letter-spacing: 0;
+}
+.fixture-link.unavailable {
+  color: var(--muted);
+  cursor: default;
+}
+.fixture-link:has(.fixture-scores) {
+  padding: 12px 0;
+  min-height: 76px;
+}
+.fixture-link:has(.fixture-scores) .fixture-clock {
+  width: clamp(115px, 10vw, 146px);
+}
+.fixture-link > .fixture-scores {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.fixture-scores > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fixture-scores b {
+  font: 500 0.92em var(--mono);
+  letter-spacing: -0.045em;
+}
+[data-state='live'][data-current='true'] .score-now .mono,
+[data-state='live'][data-current='true'] .fixture-clock strong {
+  color: #b4441e;
+}
+[data-state='live'][data-current='true'] .score-now .mono::before,
+[data-state='live'][data-current='true'] .fixture-clock strong::before {
+  content: '';
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.5em;
+  vertical-align: 0.08em;
+  border-radius: 50%;
+  background: var(--accent);
+}
+@media (max-width: 750px) {
+  .hero .score-disclosure {
+    flex-direction: column;
+    align-items: center;
+    font-size: 11px;
+  }
+  .hero .actual-score:has(+ .outlook) {
+    margin-bottom: 0;
+  }
+}
+@media (max-width: 420px) {
+  .fixture-link:has(.fixture-scores) .fixture-clock {
+    width: 103px;
+  }
+  .fixture-clock strong {
+    font-size: 10px;
+  }
+  .fixture-scores b {
+    font-size: 14px;
+  }
+}
+.new-data {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 12px 0;
+}
+.new-data button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

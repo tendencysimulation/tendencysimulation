@@ -8,6 +8,25 @@
 .tally::backdrop {
   background: #191918bd;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .tally[open] {
+    animation: tally-enter 160ms ease-out;
+  }
+  .tally .tag i {
+    animation: tally-pulse 1s ease-in-out infinite;
+  }
+}
+@keyframes tally-enter {
+  from {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+@keyframes tally-pulse {
+  50% {
+    transform: scale(1.35);
+  }
+}
 .tally .tag {
   display: flex;
   align-items: center;
@@ -25,7 +44,7 @@
   height: 100%;
   background: var(--accent);
   transform-origin: left;
-  transition: transform 0.13s linear;
+  transition: transform 75ms linear;
 }
 .tally-teams {
   margin: clamp(20px, 4vh, 36px) 0 4px;
@@ -34,6 +53,21 @@
   font-size: clamp(16px, 4vw, 28px);
   letter-spacing: -0.05em;
 }
+.tally .win-freq {
+  display: grid;
+  grid-template-columns: 1fr clamp(68px, 21vw, 150px) 1fr;
+}
+.tally .win-freq b:last-child {
+  text-align: right;
+}
+.tally-trace {
+  text-align: center;
+  line-height: 1;
+}
+.tally-trace svg {
+  margin-top: 2px;
+  width: 100%;
+}
 .tally .win-freq b {
   font-weight: 680;
   letter-spacing: -0.065em;
@@ -41,7 +75,7 @@
   font-size: clamp(28px, 8vw, 64px);
 }
 .tally .win-strip span {
-  transition-duration: 0.12s;
+  transition-duration: 75ms;
 }
 .tally .win-freq .mono,
 .tally .score-pair .mono {
@@ -78,6 +112,10 @@
 }
 .tally-footer button {
   min-height: 36px;
+  flex: none;
+}
+.tally-footer .mono {
+  overflow-wrap: anywhere;
 }
 @media (max-width: 700px) {
   .tally {
@@ -111,8 +149,11 @@
   .tally-teams {
     margin-top: 14px;
   }
+  .tally .win-freq {
+    grid-template-columns: 1fr clamp(68px, 21vw, 98px) 1fr;
+  }
   .tally .win-freq b {
-    font-size: 30px;
+    font-size: min(30px, 8vw);
   }
   .tally th,
   .tally td {
@@ -123,5 +164,25 @@
   }
   .tally-players {
     margin: 10px 0;
+  }
+}
+@media (max-height: 500px) and (min-width: 550px) {
+  .tally {
+    width: min(750px, 95vw);
+    padding: 10px 16px;
+  }
+  .tally-track,
+  .tally-teams {
+    margin: 8px 0 0;
+  }
+  .tally-teams h2 {
+    font-size: 18px;
+  }
+  .tally-players {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tally td,
+  .tally td:first-child {
+    font-size: 12px;
   }
 }

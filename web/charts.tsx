@@ -154,17 +154,20 @@ export function Bars({
   values,
   games,
   threshold,
+  label: unit,
 }: {
   values: number[];
   games?: Game[];
   threshold?: number;
+  label?: string;
 }) {
   const avg = mean(values);
   const bins = games
     ? games.map((_, i) => ({ low: values[i], high: values[i], counts: [values[i]] }))
     : histogram([values], binWidth(values));
   const heights = bins.map((b) => (games ? b.counts[0] : (100 * b.counts[0]) / values.length));
-  const max = Math.max(3, 3 * Math.ceil(Math.max(...heights) / 3));
+  const gridTop = Math.max(3, 3 * Math.ceil(Math.max(...heights) / 3));
+  const max = games ? gridTop : Math.min(100, gridTop);
   const { i, props } = useCursor(bins.length);
   const skip = Math.max(1, Math.ceil(bins.length / 6));
   const label = (j: number) => (games ? games[j].date.slice(5).replace('-', '/') : bins[j].low);
@@ -218,17 +221,18 @@ export function Bars({
             {games ? (
               <>
                 <b>
-                  {label(i)} {games[i].home ? 'vs' : '@'} {games[i].opponent}
+                  {label(i)} {games[i].team} {games[i].home ? 'vs' : '@'} {games[i].opponent}
                 </b>
-                {values[i]}
+                {values[i]} {unit}
               </>
             ) : (
               <>
                 <b>
                   {bins[i].low}
-                  {bins[i].high !== bins[i].low ? '–' + bins[i].high : ''}
+                  {bins[i].high !== bins[i].low ? '–' + bins[i].high : ''} {unit}
                 </b>
-                {bins[i].counts[0]} games · {pct(heights[i] / 100)}
+                {bins[i].counts[0]} {bins[i].counts[0] === 1 ? 'game' : 'games'} ·{' '}
+                {pct(heights[i] / 100)}
               </>
             )}
           </Cursor>
