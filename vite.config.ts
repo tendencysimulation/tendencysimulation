@@ -7,9 +7,9 @@ export default defineConfig({
       transformIndexHtml(html) {
         const origin = process.env.PUBLIC_ORIGIN;
         if (!origin) return html;
-        const url = new URL('/preview.png', origin);
+        const url = new URL(origin);
         if (url.protocol !== 'https:') throw new Error('PUBLIC_ORIGIN must be HTTPS.');
-        return html.replaceAll('content="/preview.png"', 'content="' + url.href + '"');
+        return html.replaceAll('https://tendencysimulation.vercel.app/', url.origin + '/');
       },
     },
   ],

@@ -21,7 +21,7 @@ On macOS or Linux use `python3 -m venv .venv` and `.venv/bin/python` for the Pyt
 - [Dončić’s projection](http://127.0.0.1:8080/?day=2026-12-23&game=LAL-DEN#players/1629029/projection) compares his season, last ten games, prior opponent sample and simulated distribution.
 - [Model backtest](http://127.0.0.1:8080/?day=2026-12-23&game=LAL-DEN#results/backtest) includes the entire preceding 95-game test period.
 
-For hot reload, run the same uvicorn command with `--port 8000 --reload` and run `pnpm dev` in another terminal. Vite proxies the API. For an HTTPS host, set `PUBLIC_ORIGIN` before building to make the preview image URL absolute.
+For hot reload, run the same uvicorn command with `--port 8000 --reload` and run `pnpm dev` in another terminal. Vite proxies the API. Social cards default to the production Vercel domain. Set `PUBLIC_ORIGIN` before building to use another HTTPS domain. Use a new PNG filename in both image tags when changing the logo to avoid stale thumbnails.
 
 ## Explore
 
