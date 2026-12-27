@@ -2,11 +2,12 @@
 from contextlib import asynccontextmanager
 import csv
 import json
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from threading import Event, Lock, Thread
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, HTTPException, Path as Param, Response
 from fastapi.middleware.gzip import GZipMiddleware
@@ -144,8 +145,46 @@ def validate_teams(home: str, away: str):
         raise HTTPException(422, "Choose two different NBA teams.")
 
 
+LineupMode = Literal["report", "healthy", "custom"]
+
+
+@dataclass(frozen=True)
+class Lineup:
+    """The mode and both sets of exclusions belong to the batch cache key."""
+    mode: LineupMode
+    excluded: tuple[frozenset[str], frozenset[str]]
+
+    def metadata(self):
+        return {"lineup": self.mode, "out": sorted(self.excluded[0] | self.excluded[1])}
+
+
+def resolve_lineup(home: str, away: str, report, mode: LineupMode, out: str | None) -> Lineup:
+    """Custom selections replace the entire exclusion list for this run."""
+    rosters = [frozenset(p["id"] for p in engine.ROSTERS[team]) for team in (home, away)]
+    if mode != "custom" and out is not None:
+        raise HTTPException(422, "Select a custom lineup to exclude players manually.")
+    if mode == "report":
+        excluded = tuple(ids & roster for ids, roster in
+                         zip(engine.exclusions(report, home, away), rosters))
+    elif mode == "healthy":
+        excluded = (frozenset(), frozenset())
+    elif mode == "custom":
+        entries = out.split(",") if out else []
+        ids = frozenset(entries)
+        if len(ids) != len(entries) or not ids <= rosters[0] | rosters[1]:
+            raise HTTPException(422, "Select each player only once, from the two teams in this matchup.")
+        excluded = (ids & rosters[0], ids & rosters[1])
+    else:
+        raise HTTPException(422, "Unknown lineup mode.")
+    for team, roster, inactive in zip((home, away), rosters, excluded):
+        if len(roster - inactive) < 5:
+            raise HTTPException(422, f"Keep at least five active players on {team}.")
+    return Lineup(mode, excluded)
+
+
 @app.get("/api/matchup")
-def matchup(home: str = "LAL", away: str = "DEN", day: date = CUT_OFF):
+def matchup(home: str = "LAL", away: str = "DEN", day: date = CUT_OFF,
+            lineup: LineupMode = "report", out: str | None = None):
     validate_teams(home, away)
     if day < CUT_OFF:
         raise HTTPException(422, "This season snapshot can only forecast December 23 onward.")
@@ -153,48 +192,51 @@ def matchup(home: str = "LAL", away: str = "DEN", day: date = CUT_OFF):
                     if g["home"] == home and g["away"] == away), None)
     if not fixture or fixture.get("state") in ("cancelled", "postponed"):
         raise HTTPException(404, "That game is not on the schedule for this day.")
-    game_info = engine.history(home, away, day.isoformat(), report_for(day, home, away, tipoff=fixture["tipoff"]))
-    report = game_info["availability"]
+    report = report_for(day, home, away, tipoff=fixture["tipoff"])
     if report and fixture["tipoff"] and datetime.fromisoformat(report["asOf"]) >= datetime.fromisoformat(fixture["tipoff"]):
         raise HTTPException(503, "The injury report does not precede tipoff.")
+    selection = resolve_lineup(home, away, report, lineup, out)
+    game_info = engine.history(home, away, day.isoformat(), report, excluded=selection.excluded)
     return JSONResponse({
-        **game_info, "version": VERSION,
+        **game_info, **selection.metadata(), "version": VERSION, "reportTime": (report or {}).get("asOf"),
         "rosterDate": ROSTER_DATE, "rosterSources": [TEAM_URLS[home], TEAM_URLS[away]],
         "tipoff": fixture["tipoff"], "venue": fixture["venue"], "scheduled": True,
     })
 
 
-def encode_batch(batch: engine.Batch, seed: int, home: str, away: str, day: str, stamp, revision) -> bytes:
+def encode_batch(batch: engine.Batch, seed: int, home: str, away: str, day: str, stamp, revision,
+                 selection: Lineup) -> bytes:
     result = dict(batch.summary(), seed=seed, count=len(batch.ot), version=VERSION, home=home, away=away, day=day,
-                  reportTime=stamp, dataRevision=revision,
+                  reportTime=stamp, dataRevision=revision, **selection.metadata(),
                   ot=batch.ot.tolist(), possessions=batch.possessions.tolist())
     return JSONResponse(result).body
 
 
 @lru_cache(maxsize=4)
-def run_batch(count: int, seed: int, home: str, away: str, day: str, stamp, excluded, revision) -> bytes:
+def run_batch(count: int, seed: int, home: str, away: str, day: str, stamp, selection: Lineup, revision) -> bytes:
     """Return every game column-wise. A browser can inspect any draw offline."""
-    batch = engine.simulate(count, seed, home, away, day, excluded, revision)
-    return encode_batch(batch, seed, home, away, day, stamp, revision)
+    batch = engine.simulate(count, seed, home, away, day, selection.excluded, revision)
+    return encode_batch(batch, seed, home, away, day, stamp, revision, selection)
 
 
-def stream_batch(count: int, seed: int, home: str, away: str, day: str, stamp, excluded, revision):
+def stream_batch(count: int, seed: int, home: str, away: str, day: str, stamp, selection: Lineup, revision):
     """Generate a complete group of games before sending each NDJSON line."""
     with compute_lock:
-        chunks = engine.simulate_chunks(count, seed, home, away, day, excluded, revision)
+        chunks = engine.simulate_chunks(count, seed, home, away, day, selection.excluded, revision)
     while True:
         with compute_lock:
             batch = next(chunks, None)
             if batch is None:
                 return
-            line = encode_batch(batch, seed, home, away, day, stamp, revision)
+            line = encode_batch(batch, seed, home, away, day, stamp, revision, selection)
         # Do not hold the compute lock while waiting for clients or network I/O.
         yield line + b"\n"
 
 
 @app.get("/api/simulate/{count}/{seed}")
 def simulate(count: int, seed: Annotated[int, Param(ge=0, lt=2**32)],
-             home: str = "LAL", away: str = "DEN", stream: bool = False, day: date = CUT_OFF):
+             home: str = "LAL", away: str = "DEN", stream: bool = False, day: date = CUT_OFF,
+             lineup: LineupMode = "report", out: str | None = None):
     validate_teams(home, away)
     if day < CUT_OFF:
         raise HTTPException(422, "The snapshot would include later data.")
@@ -207,15 +249,15 @@ def simulate(count: int, seed: Annotated[int, Param(ge=0, lt=2**32)],
     report = report_for(day, home, away, tipoff=fixture["tipoff"] if fixture else None)
     revision = engine.data_revision(day.isoformat())
     stamp = (report or {}).get("asOf")
-    excluded = engine.exclusions(report, home, away)
+    selection = resolve_lineup(home, away, report, lineup, out)
     day = day.isoformat()
     if stream:
         # The gzip middleware flushes compressed output at every yielded chunk.
-        return StreamingResponse(stream_batch(count, seed, home, away, day, stamp, excluded, revision),
+        return StreamingResponse(stream_batch(count, seed, home, away, day, stamp, selection, revision),
                                  media_type="application/x-ndjson",
                                  headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
     with compute_lock:
-        data = run_batch(count, seed, home, away, day, stamp, excluded, revision)
+        data = run_batch(count, seed, home, away, day, stamp, selection, revision)
     return Response(data, media_type="application/json",
                     headers={"Cache-Control": "private, max-age=0, must-revalidate"})
 

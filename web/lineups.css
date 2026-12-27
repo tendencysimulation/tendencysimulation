@@ -1,0 +1,195 @@
+dialog:has(.lineup-editor) {
+  width: min(530px, 96%);
+  overscroll-behavior: contain;
+}
+.lineup-modes,
+.lineup-teams {
+  display: flex;
+}
+.lineup-modes {
+  margin: 16px 0 10px;
+}
+.lineup-modes button,
+.lineup-teams button {
+  flex: 1;
+  min-height: 42px;
+  font-size: 14px;
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.lineup-modes button {
+  border: 1px solid #bcb9b1;
+}
+.lineup-modes button + button {
+  border-left: 0;
+}
+.lineup-modes button[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.lineup-modes button:not([aria-pressed='true']):hover,
+.lineup-teams button:hover,
+.roster-picker label:hover {
+  background: var(--wash);
+}
+.lineup-help,
+.lineup-source {
+  font-size: 13px;
+  line-height: 1.45;
+  color: #57544f;
+}
+.lineup-help {
+  min-height: 2.9em;
+}
+.lineup-teams {
+  border-bottom: 1px solid var(--line);
+  margin-top: 8px;
+}
+.lineup-teams button {
+  border-bottom: 2px solid transparent;
+}
+.lineup-teams button[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+.lineup-teams span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.lineup-label,
+.lineup-submit,
+.scenario-strip,
+.lineup-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lineup-label {
+  padding: 10px 6px;
+  color: #5d5a54;
+}
+.roster-picker {
+  max-height: clamp(132px, 35dvh, 338px);
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #8a867e var(--wash);
+}
+.roster-picker label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  font-weight: 500;
+  border-top: 1px solid var(--line);
+  min-height: 46px;
+  padding: 5px 7px;
+  cursor: pointer;
+}
+.roster-picker label[data-included='false'] {
+  background: var(--wash);
+  color: #615d57;
+}
+.roster-picker label[data-included='false'] span:first-of-type {
+  text-decoration: line-through;
+}
+.roster-picker input {
+  width: 19px;
+  height: 19px;
+  flex: none;
+  accent-color: var(--ink);
+  cursor: pointer;
+  margin: 0;
+}
+.roster-picker .mono {
+  margin-left: auto;
+  color: #5e5a54;
+}
+.roster-picker [data-out='true'] {
+  color: #ab3f18;
+}
+.lineup-source {
+  border-top: 1px solid var(--line);
+  padding: 10px 0 16px;
+  font-size: 12px;
+}
+.lineup-source a,
+.scenario-strip button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lineup-submit {
+  padding-left: 5px;
+}
+.lineup-summary {
+  margin: 12px auto 0;
+  justify-content: center;
+  flex-wrap: wrap;
+  row-gap: 0;
+  font-size: 12px;
+  color: #56544f;
+}
+.lineup-open {
+  min-height: 38px;
+  gap: 7px;
+  color: var(--ink);
+}
+.lineup-open svg {
+  width: 16px;
+  height: 16px;
+}
+.scenario-strip {
+  flex-wrap: wrap;
+  padding: 11px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  border-bottom: 1px solid var(--line);
+}
+.scenario-strip b {
+  color: #a33d18;
+}
+.scenario-strip button {
+  min-height: 34px;
+}
+.scenario-strip > span {
+  flex: 1 1 240px;
+}
+@media (max-width: 530px) {
+  .lineup-modes button,
+  .lineup-teams button,
+  .lineup-help {
+    font-size: 12px;
+  }
+  .lineup-label,
+  .roster-picker .mono {
+    font-size: 10px;
+  }
+  .lineup-submit .primary {
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+  .roster-picker label {
+    font-size: 13px;
+    gap: 8px;
+  }
+  .lineup-modes {
+    margin-top: 12px;
+  }
+  .lineup-teams {
+    margin-top: 2px;
+  }
+  .lineup-summary {
+    margin-top: 6px;
+  }
+}
+@media (max-height: 670px) {
+  .lineup-submit {
+    position: sticky;
+    bottom: 0;
+    background: var(--paper);
+    padding-block: 6px;
+  }
+  dialog:has(.lineup-editor) {
+    max-height: 98dvh;
+  }
+}

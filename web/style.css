@@ -511,20 +511,6 @@ tr:has(.name):hover {
   background: #00000005;
   color: #bb451d;
 }
-.projections {
-  margin-top: 15px;
-}
-.projections :is(th, td):nth-child(2) {
-  color: var(--muted);
-  border-right: 1px solid var(--line);
-}
-.projections td:nth-child(3) {
-  font-weight: 500;
-}
-.projections td:last-child {
-  color: var(--muted);
-  width: 20px;
-}
 .jersey {
   display: inline-block;
   width: 34px;
@@ -595,10 +581,6 @@ footer button {
   .hero-body {
     width: 90vw;
   }
-  .projections td,
-  .projections th {
-    padding-inline: 5px;
-  }
   td:has(.name) {
     font-size: 13px;
   }
@@ -638,9 +620,6 @@ footer button {
   }
   .count select {
     font-size: 13px;
-  }
-  .projections .jersey {
-    display: none;
   }
   .columns {
     grid-template-columns: 1fr 1fr;
@@ -764,19 +743,6 @@ footer button {
   .columns > section + section {
     border-left: none;
     border-top: 1px solid var(--line);
-    padding-left: 0;
-  }
-  .projections .jersey {
-    display: inline-block;
-  }
-  .projections td:has(.name) {
-    font-size: 14px;
-  }
-  .projections td {
-    height: 46px;
-  }
-  .projections td:first-child,
-  .projections th:first-child {
     padding-left: 0;
   }
   .switch button {
@@ -956,9 +922,6 @@ footer button {
   .run {
     padding-inline: 9px;
   }
-  .projections .jersey {
-    display: none;
-  }
   .row {
     gap: 8px;
   }
@@ -967,10 +930,6 @@ footer button {
   }
   h2 {
     font-size: 19px;
-  }
-  .projections td:has(.name),
-  .projections td {
-    font-size: 12px;
   }
   .outlook .mono {
     font-size: 10px;

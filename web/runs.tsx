@@ -1,7 +1,25 @@
 import { ReportLink, status } from './availability';
 import { useState } from 'react';
-import { comma, fixed, pct, sum, matchupSummary, winPercentages, type Run, type Line } from './stats';
-import { type Analytics, type Controls, randomSeed, RunButton, ScorePanel } from './matchup';
+import {
+  runKey,
+  scenario,
+  comma,
+  fixed,
+  pct,
+  sum,
+  matchupSummary,
+  winPercentages,
+  type Run,
+  type Line,
+} from './stats';
+import {
+  type Analytics,
+  type Controls,
+  randomSeed,
+  LineupButton,
+  RunButton,
+  ScorePanel,
+} from './matchup';
 import { CountSelect, Icon } from './ui';
 
 export function Simulations({
@@ -23,7 +41,13 @@ export function Simulations({
       <div className="mono muted">{match.teams.map((t) => t.code).join(' vs ')} / 2026–27 season</div>
       <h1>Simulations</h1>
       <p className="note">
-        <ReportLink report={match.availability} />
+        <LineupButton
+          controls={controls}
+          seed={
+            seed && Number.isInteger(+seed) && +seed >= 0 && +seed <= 4294967295 ? +seed : batch.seed
+          }
+        />{' '}
+        · <ReportLink report={match.availability} />
       </p>
       <form
         className="settings"
@@ -65,8 +89,8 @@ export function Simulations({
         <RunButton pending={pending} />
       </form>
       <p className="muted note">
-        The same seed, sample size and engine version reproduce a run. Larger samples reduce random
-        noise. Model assumptions stay the same.
+        The same lineup, seed, data, sample size and engine version reproduce a run. Larger samples
+        reduce random noise. Model assumptions stay the same.
       </p>
       <div className="columns second sim">
         <ScorePanel match={match} batch={batch} />
@@ -103,10 +127,18 @@ export function Simulations({
       <h2>Recent batches</h2>
       <p className="muted note">Up to eight seeds saved on this device for replay.</p>
       {recent.map((r) => (
-        <div className="recent" key={r.seed + '-' + r.count}>
-          <b>{comma(r.count)} games</b>
+        <div className="recent" key={runKey(r)}>
+          <b>
+            {comma(r.count)} games{' '}
+            {scenario(r) && (
+              <small>
+                · {scenario(r)}
+                {r.out?.length ? ' · ' + r.out.length + ' out' : ''}
+              </small>
+            )}
+          </b>
           <span className="mono">Seed {r.seed}</span>
-          {r.seed === batch.seed && r.count === batch.count ? (
+          {runKey(r) === runKey(batch) ? (
             <a href="#results" className="text-link">
               View <Icon name="arrow" />
             </a>
@@ -285,7 +317,10 @@ export function Results({ batch, match }: Analytics) {
                         cells(lines[i])
                       ) : (
                         <td className="mono muted" style={{ textAlign: 'left' }} colSpan={fields.length}>
-                          DNP · {status(match, team.code, p.id)} · NBA report
+                          DNP ·{' '}
+                          {scenario(match)
+                            ? 'Custom exclusion'
+                            : status(match, team.code, p.id) + ' · NBA report'}
                         </td>
                       )}
                     </tr>

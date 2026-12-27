@@ -85,10 +85,6 @@ button.audit-row:hover {
   font-size: 12px;
   margin-bottom: 30px;
 }
-.projection-panel .projection-note {
-  margin-top: 6px;
-  font-size: 12px;
-}
 .prior .comparison td:first-child {
   font-size: 13px;
 }
@@ -273,9 +269,6 @@ button.audit-row:hover {
   flex-wrap: wrap;
   row-gap: 0;
 }
-.projections td:first-child {
-  white-space: normal;
-}
 @media (max-width: 750px) {
   .rotation-grid {
     display: grid;
@@ -304,13 +297,6 @@ button.audit-row:hover {
   }
   .context-strip small {
     font-size: 10px;
-  }
-  .projections .jersey {
-    display: none;
-  }
-  .projections td:last-child,
-  .projections th:last-child {
-    display: none;
   }
 }
 @media (max-width: 400px) {

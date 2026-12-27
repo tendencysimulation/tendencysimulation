@@ -8,6 +8,11 @@ import '@fontsource/ibm-plex-mono/latin-500.css';
 import './style.css';
 import {
   fixed,
+  choice,
+  runKey,
+  lineupKey,
+  scenario,
+  type LineupChoice,
   pct,
   comma,
   matchupSummary,
@@ -21,6 +26,7 @@ import {
 } from './stats';
 import { Icon, Mark, Method, Share } from './ui';
 import { Hero, Overview, randomSeed, type Replay } from './matchup';
+import { LineupPicker } from './lineupPicker';
 import { Players } from './players';
 import { Results, Simulations } from './runs';
 import { animationLimit, checkBatch, pacing, readGames, type Snapshot } from './simulation';
@@ -139,6 +145,9 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
   const teams = '?home=' + game.home + '&away=' + game.away;
   const [route, to] = useState(location.hash.slice(1));
   const [match, init] = useState<Matchup>();
+  const [picker, edit] = useState<{ match: Matchup; seed: number }>();
+  const [loadingLineups, loading] = useState(false);
+  const [lineupError, setLineupError] = useState(false);
   const [batch, display] = useState<Batch>();
   const [recent, save] = useState(() => saved(key));
   useEffect(() => save(saved(key)), [key]);
@@ -151,9 +160,29 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
   const [method, info] = useState(false);
   const [options, share] = useState<GraphicData[]>([]);
   const profileGraphic = useRef<GraphicData | null>(null);
-  const [page, id, mode] = route.split('/');
+  const [page, id, mode, sample] = route.split('/');
   const current = tabs.includes(page) ? page : 'schedule';
   const previous = recent[0] ?? { count: 10000, seed: 42 };
+  const currentChoice = choice(batch);
+  async function openLineups(seed = batch?.seed ?? randomSeed()) {
+    if (active.current || loadingLineups) return;
+    loading(true);
+    setLineupError(false);
+    try {
+      const roster =
+        match &&
+        match.dataRevision === slate.dataRevision &&
+        (match.availability?.asOf ?? null) === (game.reportTime ?? null)
+          ? match
+          : await get<Matchup>('matchup' + teams + '&day=' + analysisDay);
+      if (!roster.lineup) throw new Error('Lineup API unavailable');
+      edit({ match: roster, seed });
+    } catch {
+      setLineupError(true);
+    } finally {
+      loading(false);
+    }
+  }
   async function replay(r: Run, initial = false) {
     if (active.current) return;
     const animation = new AbortController();
@@ -175,11 +204,15 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
     try {
       const params = new URLSearchParams(teams);
       params.set('day', analysisDay);
+      if (r.lineup && r.lineup !== 'report') params.set('lineup', r.lineup);
+      if (r.lineup === 'custom' && r.out?.length) params.set('out', r.out.join(','));
+      const matchupPath = 'matchup?' + params;
       if (animate) params.set('stream', 'true');
       const path = 'simulate/' + r.count + '/' + r.seed + '?' + params;
       const m =
-        (analysisDay === snapshotDate ? match : null) ??
-        (await get<Matchup>('matchup' + teams + '&day=' + analysisDay));
+        (analysisDay === snapshotDate && match && lineupKey(match) === lineupKey(r) ? match : null) ??
+        (await get<Matchup>(matchupPath));
+      if (lineupKey(m) !== lineupKey(r)) throw new Error('Lineup changed');
       if (m.version !== slate.version) throw new Error('Snapshot changed');
       if (
         (!cover && m.dataRevision !== slate.dataRevision) ||
@@ -201,7 +234,7 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
       if (b.count !== r.count) throw new Error('Incomplete simulation');
       init(m);
       display(b);
-      const runs = [r, ...recent.filter((x) => x.seed !== r.seed || x.count !== r.count)].slice(0, 8);
+      const runs = [r, ...recent.filter((x) => runKey(x) !== runKey(r))].slice(0, 8);
       save(runs);
       try {
         localStorage.setItem(key, JSON.stringify(runs));
@@ -252,18 +285,33 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
       return () => clearTimeout(timer);
     }
   }, [done]);
+  function startRun(seed: number, lineup: LineupChoice) {
+    edit(undefined);
+    if (current === 'schedule') location.hash = 'matchup';
+    replay({ count, seed, ...lineup });
+  }
   const controls = {
     count,
     setCount,
-    pending,
-    run: (seed = randomSeed()) => {
-      if (current === 'schedule') location.hash = 'matchup';
-      replay({ count, seed });
-    },
+    pending: pending || loadingLineups,
+    openLineups,
+    loadingLineups,
+    lineupLabel: scenario(currentChoice),
+    run: (seed = randomSeed()) => startRun(seed, currentChoice),
   };
   async function exportMenu() {
     const data = match && batch ? { match, batch } : await replay(previous, true);
     if (data) openGraphics(data.match, data.batch);
+  }
+  function shareGraphics(data: GraphicData[], source = match) {
+    const name = source && scenario(source);
+    share(
+      data.map((d) =>
+        name && (d.type === 'matchup' || d.type === 'projection')
+          ? { ...d, subtitle: d.subtitle + ' · Hypothetical · ' + name }
+          : d,
+      ),
+    );
   }
   function openGraphics(match: Matchup, batch: Batch) {
     const { rate, scores, margin } = matchupSummary(batch);
@@ -292,34 +340,37 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
       }),
     );
     const selected = profileGraphic.current;
-    share([
-      ...(selected ? [selected] : []),
-      {
-        title: nickname(home.name) + ' vs ' + nickname(away.name),
-        subtitle: 'Final margin · ' + home.code + ' − ' + away.code,
-        type: 'matchup',
-        date,
-        values: margin,
-        label: nickname(home.name) + ' win rate',
-        value: pct(rate),
-        note:
-          'Mean score · ' +
-          home.code +
-          ' ' +
-          fixed(scores[0]) +
-          ' / ' +
-          away.code +
-          ' ' +
-          fixed(scores[1]),
-      },
-      ...players.filter(
-        (p) =>
-          !selected ||
-          p.title !== selected.title ||
-          selected.type !== 'projection' ||
-          p.subtitle !== selected.subtitle,
-      ),
-    ]);
+    shareGraphics(
+      [
+        ...(selected ? [selected] : []),
+        {
+          title: nickname(home.name) + ' vs ' + nickname(away.name),
+          subtitle: 'Final margin · ' + home.code + ' − ' + away.code,
+          type: 'matchup',
+          date,
+          values: margin,
+          label: nickname(home.name) + ' win rate',
+          value: pct(rate),
+          note:
+            'Mean score · ' +
+            home.code +
+            ' ' +
+            fixed(scores[0]) +
+            ' / ' +
+            away.code +
+            ' ' +
+            fixed(scores[1]),
+        },
+        ...players.filter(
+          (p) =>
+            !selected ||
+            p.title !== selected.title ||
+            selected.type !== 'projection' ||
+            p.subtitle !== selected.subtitle,
+        ),
+      ],
+      match,
+    );
   }
   return (
     <>
@@ -350,6 +401,14 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
           </div>
         </div>
       </header>
+      {lineupError && (
+        <div role="alert" className="error">
+          Couldn’t load the rosters.{' '}
+          <button className="text-link" onClick={() => openLineups()}>
+            Try again
+          </button>
+        </div>
+      )}
       {error && (
         <div role="alert" className="error">
           Couldn’t load this simulation. {batch ? 'The previous batch is still displayed. ' : ''}
@@ -359,6 +418,31 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
         </div>
       )}
       <main aria-busy={pending}>
+        {match &&
+          batch &&
+          scenario(match) &&
+          !(current === 'results' && (id === 'recap' || id === 'backtest')) && (
+            <div className="wrap scenario-strip" role="status">
+              <span>
+                <b>Hypothetical · {scenario(match)}</b>
+                {match.out.length
+                  ? ' · Sitting out: ' +
+                    match.teams
+                      .flatMap((t) =>
+                        t.players.filter((p) => match.out.includes(p.id)).map((p) => p.name),
+                      )
+                      .join(', ')
+                  : ' · All players included'}
+              </span>
+              <button
+                className="text-link"
+                disabled={controls.pending}
+                onClick={() => startRun(batch.seed, choice())}
+              >
+                Use injury report
+              </button>
+            </div>
+          )}
         {current !== 'schedule' &&
           !cover &&
           match &&
@@ -370,7 +454,7 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
               <button
                 className="text-link"
                 disabled={pending}
-                onClick={() => replay({ seed: batch.seed, count: batch.count })}
+                onClick={() => replay({ seed: batch.seed, count: batch.count, ...currentChoice })}
               >
                 Rerun with updates <Icon name="arrow" />
               </button>
@@ -389,8 +473,9 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
         ) : match && batch ? (
           current === 'players' ? (
             <Players
-              {...{ match, batch, id, share, profileGraphic }}
+              {...{ match, batch, id, share: shareGraphics, profileGraphic }}
               projected={mode === 'projection'}
+              initialSample={mode === 'history' ? sample : undefined}
             />
           ) : current === 'simulations' ? (
             <Simulations {...{ match, batch, recent, controls, replay }} />
@@ -400,7 +485,7 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
             ) : id === 'backtest' ? (
               <Backtest match={match} graphic={profileGraphic} />
             ) : (
-              <Results key={batch.count + ':' + batch.seed} {...{ match, batch }} />
+              <Results key={runKey(batch)} {...{ match, batch }} />
             )
           ) : (
             <Overview
@@ -449,6 +534,15 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
             active.current?.abort();
             show(undefined);
           }}
+        />
+      )}
+      {picker && (
+        <LineupPicker
+          match={picker.match}
+          initial={currentChoice}
+          count={count}
+          close={() => edit(undefined)}
+          run={(selection) => startRun(picker.seed, selection)}
         />
       )}
       {method && <Method close={() => info(false)} />}

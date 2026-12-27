@@ -3,6 +3,8 @@ from datetime import datetime
 import gzip
 import json
 import socket
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from statistics import mean
 from threading import Event, Thread
 from time import monotonic
@@ -25,6 +27,8 @@ LINE_KEYS = set("min pts reb ast stl blk tov fgm fga tpm tpa ftm fta oreb".split
 class ApiTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        # Isolate the release fixture from live finals archived on the developer's machine.
+        cls.enterClassContext(patch("engine.season.UPDATES", Path(cls.enterClassContext(TemporaryDirectory()))))
         cls.environment = patch.dict("os.environ", {"TENDENCY_OFFLINE": "1"})
         cls.environment.start()
         cls.addClassCleanup(cls.environment.stop)
@@ -319,6 +323,51 @@ class ApiTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as response:
                     self.get("validation")
                 self.assertEqual(response.exception.code, 503)
+
+    def test_scenarios_change_minutes_but_never_the_official_report(self):
+        fixture = "?day=2026-12-25&home=LAL&away=PHI"
+        luka, reaves, embiid = "1629029", "1630559", "203954"
+        original = self.get("matchup" + fixture)
+        self.assertEqual(original["availability"]["teams"]["LAL"][luka], "Out")
+        scores = []
+        for query, excluded in [("", {luka, embiid, "1630574"}), ("&lineup=healthy", set()),
+                                ("&lineup=custom&out=" + embiid + "," + reaves, {embiid, reaves})]:
+            path = "simulate/100/91" + fixture + query
+            match = self.get("matchup" + fixture + query)
+            batch = self.get(path)
+            scores.append(batch["teams"][0]["scores"])
+            self.assertEqual(match["availability"], original["availability"])
+            self.assertEqual(batch["out"], sorted(excluded))
+            self.assertEqual(match["out"], batch["out"])
+            chunks = self.stream(path + "&stream=true")
+            self.assertTrue(all(b["out"] == batch["out"] and b["lineup"] == match["lineup"] for b in chunks))
+            for t, team in enumerate(match["teams"]):
+                players = batch["teams"][t]["players"]
+                self.assertEqual(batch["teams"][t]["scores"], [v for b in chunks for v in b["teams"][t]["scores"]])
+                for p, stats in zip(team["players"], players, strict=True):
+                    if p["id"] in excluded:
+                        self.assertFalse(any(any(line) for line in stats.values()))
+                    else:
+                        self.assertGreater(min(stats["min"]), 0)
+                for i, ot in enumerate(batch["ot"]):
+                    self.assertEqual(sum(p["min"][i] for p in players), 240 + 25 * ot)
+                    self.assertEqual(sum(p["pts"][i] for p in players), batch["teams"][t]["scores"][i])
+        self.assertNotEqual(scores[0], scores[1])
+        self.assertNotEqual(scores[1], scores[2])
+        self.assertEqual(self.get("simulate/100/91" + fixture)["teams"][0]["scores"], scores[0])
+
+    def test_custom_rotation_limits(self):
+        ids = [p["id"] for p in engine.ROSTERS["LAL"]]
+        base = "lineup=custom&out="
+        for args in ["lineup=unknown", "lineup=healthy&out=1629029", base + "203954",
+                     base + "1629029,1629029", base + ",".join(ids[4:])]:
+            for path in ("matchup?", "simulate/100/3?stream=true&"):
+                with self.assertRaises(HTTPError) as caught:
+                    self.get(path + args)
+                self.assertEqual(caught.exception.code, 422)
+        five = self.get("simulate/100/3?" + base + ",".join(ids[5:]))
+        for p in five["teams"][0]["players"][:5]:
+            self.assertEqual(p["min"], [48 + 5 * ot for ot in five["ot"]])
 
     def test_invalid_inputs(self):
         for path in ("1/0", "-100/3", "9999/42", "10001/0", "many/3",

@@ -45,7 +45,8 @@ export type Availability = {
   source: string;
   teams: Record<string, Record<string, string>>;
 };
-export type Matchup = {
+export type LineupChoice = { lineup: 'report' | 'healthy' | 'custom'; out: string[] };
+export type Matchup = LineupChoice & {
   dataRevision: string;
   availability: Availability | null;
   day: string;
@@ -82,21 +83,47 @@ export type Matchup = {
   venue: string;
   asOf: string;
 };
-export type Run = { count: number; seed: number };
-export type Batch = Run & {
-  dataRevision: string;
-  day: string;
-  reportTime: string | null;
-  home: string;
-  away: string;
-  teams: { scores: number[]; teamRebounds: number[]; players: PlayerBatch[] }[];
-  ot: number[];
-  possessions: number[];
-  version: string;
-};
+export type Run = { count: number; seed: number } & Partial<LineupChoice>;
+export type Batch = Run &
+  LineupChoice & {
+    dataRevision: string;
+    day: string;
+    reportTime: string | null;
+    home: string;
+    away: string;
+    teams: { scores: number[]; teamRebounds: number[]; players: PlayerBatch[] }[];
+    ot: number[];
+    possessions: number[];
+    version: string;
+  };
 export const counts = [100, 1000, 10000];
 export const valid = (run: Run) =>
-  counts.includes(run.count) && Number.isInteger(run.seed) && run.seed >= 0 && run.seed <= 4294967295;
+  counts.includes(run.count) &&
+  Number.isInteger(run.seed) &&
+  run.seed >= 0 &&
+  run.seed <= 4294967295 &&
+  (run.lineup === undefined ||
+    run.lineup === 'report' ||
+    run.lineup === 'healthy' ||
+    (run.lineup === 'custom' &&
+      Array.isArray(run.out) &&
+      run.out.length <= 40 &&
+      run.out.every((id) => typeof id === 'string' && /^\d+$/.test(id)) &&
+      new Set(run.out).size === run.out.length));
+export function choice(run?: Partial<LineupChoice>): LineupChoice {
+  return {
+    lineup: run?.lineup ?? 'report',
+    out: run?.lineup === 'custom' ? [...(run.out ?? [])].sort() : [],
+  };
+}
+export function lineupKey(run: Partial<LineupChoice>) {
+  const { lineup, out } = choice(run);
+  return [lineup, ...out].join('/');
+}
+export const runKey = (r: Run) => [r.seed, r.count, lineupKey(r)].join(':');
+export function scenario(m: Partial<LineupChoice>) {
+  return m.lineup === 'custom' ? 'Custom lineup' : m.lineup === 'healthy' ? 'Full health' : '';
+}
 export const comma = (n: number) => n.toLocaleString('en-US');
 export const fixed = (n: number) => n.toFixed(1);
 export const sum = (a: number[]) => a.reduce((s, v) => s + v, 0);

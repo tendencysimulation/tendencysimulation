@@ -67,7 +67,7 @@ class RecapTests(unittest.TestCase):
         day = date(2026, 12, 25)
         with patch("status_feed.parse") as pdf, patch("status_feed.for_game", return_value=("key", None)) as fetch:
             for i in (0, 3, 16):
-                status_feed.report_for(day, "LAL", "PHI", now + timedelta(minutes=i))
+                self.assertIsNone(status_feed.report_for(day, "LAL", "PHI", now + timedelta(minutes=i)))
             self.assertEqual(pdf.call_count, 2)
             self.assertEqual(fetch.call_count, 2)
             self.assertEqual(pdf.call_args.args[0].minute, 30)

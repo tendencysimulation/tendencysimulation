@@ -43,6 +43,8 @@ def report_for(day, home, away, now=None, tipoff=None):
     """Future/current dates only. Preserve the graded replay and earlier archives."""
     saved = lookup(day.isoformat(), home, away)
     now = now or datetime.now(EASTERN)
+    if saved and datetime.fromisoformat(saved["asOf"]) > now:
+        saved = None  # A later archive must not leak into an earlier as-of request.
     if (day.isoformat() <= ROSTER_DATE or os.getenv("TENDENCY_OFFLINE") == "1"
             or (day - now.date()).days not in (0, 1)):
         return saved

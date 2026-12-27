@@ -27,6 +27,7 @@ import { gameDate } from './schedule';
 import './profile.css';
 
 type Props = Analytics & {
+  initialSample?: string;
   id: string;
   projected: boolean;
   share: (d: GraphicData[]) => void;
@@ -191,15 +192,17 @@ function ProjectionContext({
         </p>
       </details>
       <p className="note">
-        Played in {comma(played)} of {comma(total)} simulations. Only players listed Out sit.
+        Played in {comma(played)} of {comma(total)} simulations.
       </p>
     </div>
   );
 }
 
-export function Players({ match, batch, id, projected, share, profileGraphic }: Props) {
+export function Players({ match, batch, id, projected, share, profileGraphic, initialSample }: Props) {
   const [stat, select] = useState<Stat>('pts');
-  const [filter, set] = useState('season');
+  const [filter, set] = useState(
+    initialSample && ['5', '10', '20', 'vs'].includes(initialSample) ? initialSample : 'season',
+  );
   const t = Math.max(
     0,
     match.teams.findIndex((team) => team.players.some((p) => p.id === id)),
@@ -341,7 +344,8 @@ export function Players({ match, batch, id, projected, share, profileGraphic }: 
         {projected && (
           <div className="profile-source status-line">
             <strong>
-              {designation} · {designation === 'Out' ? 'Excluded' : 'Included'}
+              {match.lineup === 'report' ? designation : 'Scenario'} ·{' '}
+              {designation === 'Out' ? 'Excluded' : 'Included'}
             </strong>
             <ReportLink report={match.availability} />
           </div>
@@ -358,7 +362,9 @@ export function Players({ match, batch, id, projected, share, profileGraphic }: 
         {!statsSummary ? (
           <p className="note no-games" role="status">
             {projected && designation === 'Out'
-              ? 'Listed Out on the NBA injury report. No simulated minutes or shots.'
+              ? match.lineup === 'custom'
+                ? 'Manually excluded from this scenario. No simulated minutes or shots.'
+                : 'Listed Out on the NBA injury report. No simulated minutes or shots.'
               : !seasonCount
                 ? 'No recorded appearances this season.'
                 : projected

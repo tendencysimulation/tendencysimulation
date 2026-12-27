@@ -1,7 +1,8 @@
-import { Rotation, ReportLink, status } from './availability';
-import { useMemo, useState } from 'react';
+import { Rotation, ReportLink } from './availability';
+import { Projections } from './projections';
+import { useMemo } from 'react';
 import { ScoreChart } from './charts';
-import { CountSelect, Icon, TeamSwitch } from './ui';
+import { CountSelect, Icon } from './ui';
 import {
   gameDate,
   gameStatus,
@@ -15,7 +16,7 @@ import {
 import {
   comma,
   mean,
-  perAppearance,
+  pct,
   fixed,
   winPercentages,
   record,
@@ -29,9 +30,30 @@ export type Controls = {
   setCount: (n: number) => void;
   pending: boolean;
   run: (seed?: number) => void;
+  openLineups: (seed?: number) => void;
+  loadingLineups: boolean;
+  lineupLabel: string;
 };
 export type Analytics = { match: Matchup; batch: Batch };
 export const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+export function LineupButton({ controls, seed }: { controls: Controls; seed?: number }) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      className="text-link lineup-open"
+      disabled={controls.pending}
+      onClick={() => controls.openLineups(seed)}
+    >
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <path d="M2 6h4m4 0h8M2 14h8m4 0h4" />
+        <circle cx="8" cy="6" r="2" />
+        <circle cx="12" cy="14" r="2" />
+      </svg>
+      {controls.loadingLineups ? 'Loading rosters…' : 'Edit lineups'}
+    </button>
+  );
+}
 export function RunButton({ pending }: { pending: boolean }) {
   return (
     <button className="primary run" disabled={pending}>
@@ -40,7 +62,35 @@ export function RunButton({ pending }: { pending: boolean }) {
     </button>
   );
 }
-export function ScorePanel({ batch, match }: Analytics) {
+function GameOutcomes({ batch }: Pick<Analytics, 'batch'>) {
+  const data = useMemo(() => {
+    const { margin } = matchupSummary(batch);
+    const within = margin.filter((m) => Math.abs(m) <= 5).length;
+    const overtime = batch.ot.filter((n) => n > 0).length;
+    const averageTotal = mean(batch.teams[0].scores) + mean(batch.teams[1].scores);
+    return [
+      [
+        'Avg. total points',
+        fixed(averageTotal),
+        'Average final points from both teams, including overtime',
+      ],
+      ['Within 5 pts', pct(within / batch.count), 'Share of games decided by five points or fewer'],
+      ['Overtime', pct(overtime / batch.count), 'Share of games that reached overtime'],
+    ];
+  }, [batch]);
+  return (
+    <dl className="game-outcomes" aria-label="Simulated outcomes">
+      {data.map(([name, value, help]) => (
+        <div title={help} key={name}>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+export function ScorePanel({ batch, match, outcomes = false }: Analytics & { outcomes?: boolean }) {
   const samples = useMemo(() => batch.teams.map((t) => t.scores), [batch]);
   return (
     <section className="score-panel">
@@ -61,65 +111,10 @@ export function ScorePanel({ batch, match }: Analytics) {
         <span>Smoothed frequency</span>
         <span>Points scored</span>
       </div>
+      {outcomes && <GameOutcomes batch={batch} />}
     </section>
   );
 }
-function Projections({ match, batch }: Analytics) {
-  const [team, set] = useState(0);
-  const { players } = match.teams[team];
-  const stats = batch.teams[team].players;
-  const starters = players
-    .map((p, i) => ({ p, i }))
-    .filter(({ p }) => status(match, match.teams[team].code, p.id) !== 'Out')
-    .slice(0, 5);
-  return (
-    <section className="projection-panel">
-      <div className="row">
-        <h2>Player projections</h2>
-        <TeamSwitch teams={match.teams} value={team} set={set} />
-      </div>
-      <p className="muted projection-note">Season PPG vs simulated PTS, REB and AST</p>
-      <table className="projections">
-        <thead>
-          <tr>
-            <th>Player</th>
-            <th title="Season points per appearance">PPG</th>
-            <th>PTS</th>
-            <th>REB</th>
-            <th>AST</th>
-            <th />
-          </tr>
-        </thead>
-        <tbody>
-          {starters.map(({ p, i }) => (
-            <tr key={p.id}>
-              <td>
-                <a className="name" href={'#players/' + p.id + '/projection'}>
-                  <span className="jersey">{p.number}</span>
-                  {p.name}
-                </a>
-              </td>
-              <td title={p.games.length + ' season appearances'}>
-                {p.games.length ? fixed(mean(p.games.map((g) => g.line.pts))) : '—'}
-              </td>
-              {(['pts', 'reb', 'ast'] as const).map((key) => {
-                const value = perAppearance(stats[i], key);
-                return <td key={key}>{value === null ? '—' : fixed(value)}</td>;
-              })}
-              <td>
-                <Icon name="next" size={13} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <a className="text-link" href={'#players/' + starters[0].p.id + '/projection'}>
-        View all players <Icon name="arrow" />
-      </a>
-    </section>
-  );
-}
-
 export type Replay = {
   home: string;
   away: string;
@@ -283,6 +278,15 @@ export function Hero(
               <CountSelect value={count} set={setCount} disabled={pending} />
               <RunButton pending={pending} />
             </form>
+            <div className="lineup-summary">
+              <LineupButton controls={props.controls} />
+              <span>
+                {props.controls.lineupLabel ||
+                  (current?.reportTime || (!featured && props.match.availability)
+                    ? 'Using injury report'
+                    : 'All players included')}
+              </span>
+            </div>
             <div className="disclosure score-disclosure">
               {featured ? (
                 <span>
@@ -291,7 +295,7 @@ export function Hero(
                   {props.slate?.statsPending && ' · New box scores pending'}
                 </span>
               ) : (
-                <ReportLink report={props.match.availability} />
+                props.match.availability && <ReportLink report={props.match.availability} />
               )}
               {listing && <Source listing={listing} />}
               {scored && current.gameId && /^\d+$/.test(current.gameId) && (
@@ -323,7 +327,7 @@ export function Overview({
       <div className="wrap">
         <Rotation match={match} />
         <div className="columns first">
-          <ScorePanel match={match} batch={batch} />
+          <ScorePanel match={match} batch={batch} outcomes />
           <Projections match={match} batch={batch} />
         </div>
         <div className="batch-bar row">
@@ -414,7 +418,7 @@ function PriorMeetings({ match }: { match: Matchup }) {
             ))}
           </tr>
           <tr>
-            <td>With availability</td>
+            <td>{match.lineup === 'report' ? 'With availability' : 'With selected lineup'}</td>
             {f.rotationScores.map((v, i) => (
               <td key={i}>{fixed(v)}</td>
             ))}

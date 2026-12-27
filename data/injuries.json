@@ -2400,5 +2400,277 @@
       }
     },
     "tipoff": "2026-12-23T19:00:00-05:00"
+  },
+  "2026-12-25/BOS-MIA": {
+    "asOf": "2026-12-25T14:15:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-25_02_15PM.pdf",
+    "teams": {
+      "BOS": {
+        "1642873": "Out"
+      },
+      "MIA": {
+        "203952": "Available"
+      }
+    },
+    "tipoff": "2026-12-25T14:30:00-05:00"
+  },
+  "2026-12-25/GSW-DEN": {
+    "asOf": "2026-12-25T22:15:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-25_10_15PM.pdf",
+    "teams": {
+      "DEN": {
+        "1629060": "Out",
+        "1642350": "Out",
+        "1642461": "Out",
+        "201942": "Out"
+      },
+      "GSW": {
+        "1629001": "Out",
+        "1630541": "Out",
+        "201939": "Available",
+        "202710": "Out",
+        "203110": "Available",
+        "204001": "Out"
+      }
+    },
+    "tipoff": "2026-12-25T22:30:00-05:00"
+  },
+  "2026-12-25/LAL-PHI": {
+    "asOf": "2026-12-25T16:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-25_04_45PM.pdf",
+    "teams": {
+      "LAL": {
+        "1629029": "Out",
+        "1629656": "Available",
+        "1642876": "Available"
+      },
+      "PHI": {
+        "1630574": "Out",
+        "1641737": "Available",
+        "203954": "Out",
+        "2544": "Available"
+      }
+    },
+    "tipoff": "2026-12-25T17:00:00-05:00"
+  },
+  "2026-12-25/MIN-OKC": {
+    "asOf": "2026-12-25T19:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-25_07_45PM.pdf",
+    "teams": {
+      "MIN": {
+        "1628978": "Available",
+        "1630162": "Out",
+        "1630228": "Out",
+        "1630538": "Out",
+        "1630545": "Out",
+        "1642866": "Out"
+      },
+      "OKC": {
+        "1631096": "Out",
+        "1631114": "Out",
+        "1631119": "Out",
+        "1641717": "Out",
+        "1642349": "Out",
+        "1642850": "Out"
+      }
+    },
+    "tipoff": "2026-12-25T20:00:00-05:00"
+  },
+  "2026-12-25/NYK-SAS": {
+    "asOf": "2026-12-25T11:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-25_11_45AM.pdf",
+    "teams": {
+      "NYK": {
+        "1629013": "Out",
+        "1630540": "Out",
+        "1642885": "Out",
+        "203903": "Available"
+      },
+      "SAS": {
+        "1628368": "Out",
+        "1629640": "Out",
+        "1643519": "Out"
+      }
+    },
+    "tipoff": "2026-12-25T12:00:00-05:00"
+  },
+  "2026-12-26/ATL-CHA": {
+    "asOf": "2026-12-26T15:15:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_03_15PM.pdf",
+    "teams": {
+      "ATL": {
+        "1630552": "Out",
+        "1630598": "Out",
+        "1631243": "Out",
+        "1642854": "Out",
+        "1643539": "Out",
+        "1643572": "Out",
+        "203468": "Out"
+      },
+      "CHA": {
+        "1628960": "Out",
+        "1629632": "Out",
+        "1631217": "Out",
+        "1642851": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T15:30:00-05:00"
+  },
+  "2026-12-26/BKN-NOP": {
+    "asOf": "2026-12-26T17:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_05_45PM.pdf",
+    "teams": {
+      "BKN": {
+        "1642849": "Out",
+        "1642879": "Out",
+        "1642962": "Out",
+        "1643052": "Out"
+      },
+      "NOP": {
+        "1631097": "Available",
+        "1631255": "Available",
+        "1642358": "Out",
+        "1642882": "Out",
+        "1643555": "Out",
+        "1643738": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T18:00:00-05:00"
+  },
+  "2026-12-26/CHI-DET": {
+    "asOf": "2026-12-26T19:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_07_45PM.pdf",
+    "teams": {
+      "CHI": {
+        "1630172": "Out",
+        "1630188": "Out",
+        "1642855": "Available",
+        "1643410": "Available"
+      },
+      "DET": {
+        "1627752": "Out",
+        "1630595": "Out",
+        "1631105": "Out",
+        "1641989": "Out",
+        "1642391": "Out",
+        "1642403": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T20:00:00-05:00"
+  },
+  "2026-12-26/DAL-PHX": {
+    "asOf": "2026-12-26T19:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_07_45PM.pdf",
+    "teams": {
+      "DAL": {
+        "1628997": "Available",
+        "1629023": "Out",
+        "1630230": "Available",
+        "1641724": "Out",
+        "1641726": "Out",
+        "1641844": "Available",
+        "1643588": "Out",
+        "202681": "Out"
+      },
+      "PHX": {
+        "1628415": "Out",
+        "1630311": "Out",
+        "1631109": "Out",
+        "1631166": "Out",
+        "1631221": "Available",
+        "1643520": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T20:00:00-05:00"
+  },
+  "2026-12-26/LAC-MEM": {
+    "asOf": "2026-12-26T22:15:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_10_15PM.pdf",
+    "teams": {
+      "LAC": {
+        "1629636": "Out",
+        "1630543": "Out",
+        "1641757": "Out",
+        "203078": "Out"
+      },
+      "MEM": {
+        "1629660": "Out",
+        "1641713": "Out",
+        "1642366": "Out",
+        "1642942": "Out",
+        "1643510": "Out",
+        "1643563": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T22:30:00-05:00"
+  },
+  "2026-12-26/ORL-TOR": {
+    "asOf": "2026-12-26T18:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_06_45PM.pdf",
+    "teams": {
+      "ORL": {
+        "1628371": "Out",
+        "1629048": "Out",
+        "1630532": "Out",
+        "1631094": "Out",
+        "1642859": "Out",
+        "1642869": "Out",
+        "1643593": "Out"
+      },
+      "TOR": {
+        "1627751": "Available",
+        "1630567": "Out",
+        "1631218": "Out",
+        "1642419": "Out",
+        "1643558": "Out",
+        "202695": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T19:00:00-05:00"
+  },
+  "2026-12-26/UTA-IND": {
+    "asOf": "2026-12-26T16:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_04_45PM.pdf",
+    "teams": {
+      "IND": {
+        "1630169": "Out",
+        "1631245": "Out",
+        "1641738": "Out",
+        "1641767": "Out",
+        "1643552": "Out"
+      },
+      "UTA": {
+        "1628374": "Available",
+        "1630182": "Out",
+        "1631127": "Out",
+        "1641723": "Out",
+        "1643265": "Out",
+        "1643408": "Out",
+        "203994": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T17:00:00-05:00"
+  },
+  "2026-12-26/WAS-POR": {
+    "asOf": "2026-12-26T12:45:00-05:00",
+    "source": "https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-26_12_45PM.pdf",
+    "teams": {
+      "POR": {
+        "1629630": "Available",
+        "1630249": "Out",
+        "1631101": "Out",
+        "1642959": "Out",
+        "203081": "Out"
+      },
+      "WAS": {
+        "1629028": "Available",
+        "1630551": "Out",
+        "1641774": "Out",
+        "1642273": "Out",
+        "1642364": "Out",
+        "203076": "Out"
+      }
+    },
+    "tipoff": "2026-12-26T13:00:00-05:00"
   }
 }

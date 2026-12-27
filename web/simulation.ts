@@ -1,5 +1,6 @@
 import {
   labels,
+  lineupKey,
   matchupSummary,
   perAppearance,
   type Batch,
@@ -31,6 +32,9 @@ export type Snapshot = ReturnType<typeof snapshot>;
 export function checkBatch(b: Batch, run: Run, match: Matchup) {
   if (
     b.version !== match.version ||
+    lineupKey(b) !== lineupKey(run) ||
+    lineupKey(b) !== lineupKey(match) ||
+    (b.out ?? []).join(',') !== (match.out ?? []).join(',') ||
     b.day !== match.day ||
     b.dataRevision !== match.dataRevision ||
     (b.reportTime ?? null) !== (match.availability?.asOf ?? null) ||

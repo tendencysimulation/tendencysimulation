@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { drawGraphic, postText, type GraphicData } from './graphic';
 import { comma, counts, type Team } from './stats';
 
@@ -97,7 +97,7 @@ export function Dialog({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!;
     el.showModal();
     return () => el.close();
@@ -265,10 +265,11 @@ export function Method({ close }: { close: () => void }) {
         </p>
         <h3>Who plays?</h3>
         <p>
-          Only players explicitly listed Out in the saved pregame NBA report sit. Every other roster
-          member receives at least one minute in every draw. Questionable and doubtful players are
+          By default, only players explicitly listed Out in the pregame NBA report sit. Every other
+          roster member receives at least one minute in every draw. Questionable and doubtful players are
           included. Without a report we include everyone. This assumption can give reserves more playing
-          time than they get in real games.
+          time than they get in real games. Edit lineups to model a hypothetical full roster or your own
+          exclusions. This changes minutes and shot allocation without changing the official report.
         </p>
         <p>
           Missed games do not reduce future minutes to zero. We estimate roles from appearances,

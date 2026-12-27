@@ -2,7 +2,7 @@ import type { Matchup, Availability } from './stats';
 import { gameDate, tipTime } from './schedule';
 
 export function ReportLink({ report }: { report: Availability | null }) {
-  if (!report) return <span>No report on file · All players included</span>;
+  if (!report) return <span>No report on file</span>;
   return (
     <a href={report.source} target="_blank" rel="noreferrer">
       NBA injury report · {gameDate(report.asOf).split(',')[0]} · {tipTime(report.asOf)} ↗
@@ -11,12 +11,14 @@ export function ReportLink({ report }: { report: Availability | null }) {
 }
 
 export function status(match: Matchup, team: string, id: string) {
+  if (match.lineup && match.lineup !== 'report') return match.out.includes(id) ? 'Out' : 'Selected';
   const submitted = match.availability?.teams[team];
   return submitted ? (submitted[id] ?? 'Not listed') : 'No report';
 }
 
 export function Rotation({ match }: { match: Matchup }) {
   const { availability: report, teams } = match;
+  if (match.lineup && match.lineup !== 'report') return null;
   const listed = teams.map((t) => t.players.filter((p) => report?.teams[t.code]?.[p.id]));
   if (!report)
     return (

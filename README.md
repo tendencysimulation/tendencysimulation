@@ -25,6 +25,9 @@ For hot reload, run the same uvicorn command with `--port 8000 --reload` and run
 
 ## Explore
 
+- **Edit lineups** before running a matchup. Start with the injury report, choose Full health, or uncheck players on either team. Keep at least five per team. Custom choices follow the saved run. Choose Use injury report to rerun with the same seed and official availability.
+- In **Player projections**, swipe, drag the slider or use the arrow buttons to see more statistics. Sort by a header, scroll through the roster, change the sample or compare two active players from the same simulations.
+
 - The calendar uses Eastern dates and shows a day plus seven days ahead, including off-days. Select a fixture to run it. The model supports dates from December 23 through the saved season calendar. December 24 features the previous night’s replay.
 - [Automatic updates](docs/live.md) show tipoff changes, quarter clocks, scores and finals. An active game triggers a check every 30 seconds. Each complete, verified day becomes available to later simulations. The pregame batch stays fixed until you choose to rerun it.
 - View either roster, game logs, shooting splits, minutes, usage, points plus rebounds and assists, and filters for opponent, venue and sample size. Set a threshold to count outcomes above, equal to or below it.

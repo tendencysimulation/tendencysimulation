@@ -33,13 +33,16 @@ def _team(code, out=frozenset(), updated=False):
 
 
 def history(home: str = "LAL", away: str = "DEN", day: str = ROSTER_DATE,
-            report=None, revision=None):
+            report=None, revision=None, excluded=None):
     validate_pair(home, away)
     updated = snapshot(day, revision)
     data = season(updated)
     context, _, decay = fit_league(updated)
     report = report or lookup(day, home, away)
-    models, _ = _fit_snapshot(home, away, updated, exclusions(report, home, away))
+    # A scenario changes the fitted rotations, never the official report.
+    if excluded is None:
+        excluded = exclusions(report, home, away)
+    models, _ = _fit_snapshot(home, away, updated, excluded)
     forecast = context.forecast(home, away)
     forecast["rotationScores"] = [efficiency(m) * forecast["pace"] for m in models]
     return dict(teams=[profile(home, updated), profile(away, updated)], forecast=forecast,

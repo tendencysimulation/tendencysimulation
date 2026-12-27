@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { comma, fixed, winPercentages, type Matchup } from './stats';
+import { scenario, comma, fixed, winPercentages, type Matchup } from './stats';
 import { liveKeys, type Snapshot } from './simulation';
 import { nickname } from './schedule';
 import { Icon } from './ui';
@@ -115,7 +115,9 @@ export function LiveSimulation({ match, count, progress, skip }: Props) {
         ))}
       </div>
       <div className="row tally-footer">
-        <span className="mono muted">{match.source}</span>
+        <span className="mono muted">
+          {scenario(match) ? 'Scenario · ' + scenario(match) : match.source}
+        </span>
         <button className="text-link" onClick={skip}>
           Skip animation <Icon name="arrow" />
         </button>
