@@ -16,7 +16,7 @@ const modes = { report: 'Injury report', healthy: 'Full health', custom: 'Custom
 export function LineupPicker({ match, initial, count, close, run }: PickerProps) {
   const { teams, availability: report } = match;
   const listed = teams.flatMap((t) =>
-    t.players.filter((p) => report?.teams[t.code]?.[p.id] === 'Out').map((p) => p.id),
+    t.players.filter((p) => report?.teams[t.code]?.[p.id]).map((p) => p.id),
   );
   const [mode, setMode] = useState(initial.lineup);
   const [custom, setCustom] = useState(initial.lineup === 'custom' ? initial.out : listed);
@@ -26,7 +26,8 @@ export function LineupPicker({ match, initial, count, close, run }: PickerProps)
   const active = teams.map((t) => t.players.filter((p) => !out.includes(p.id)).length);
   const atLimit = active[side] <= 5;
   function toggle(id: string) {
-    setCustom(out.includes(id) ? out.filter((i) => i !== id) : [...out, id]);
+    const base = mode === 'healthy' ? listed : out;
+    setCustom(base.includes(id) ? base.filter((i) => i !== id) : [...base, id]);
     setMode('custom');
   }
   return (
@@ -42,12 +43,11 @@ export function LineupPicker({ match, initial, count, close, run }: PickerProps)
         <p className="lineup-help" role="status">
           {mode === 'report'
             ? report
-              ? 'Only players listed Out sit.'
+              ? 'Everyone listed sits, even if marked Available. Choose Full health to include them.'
               : 'No report on file. Everyone plays by default.'
             : mode === 'healthy'
-              ? 'Hypothetical · Everyone plays, including players listed Out.'
-              : 'Hypothetical · Only checked players will play.'}{' '}
-          Uncheck a player to sit them out.
+              ? 'Everyone plays. Switch to Custom to remove players and apply the report.'
+              : 'Uncheck additional players to sit them. Only Full health includes listed players.'}
         </p>
         <div className="lineup-teams" role="group" aria-label="Choose roster">
           {teams.map((t, i) => (
@@ -58,7 +58,7 @@ export function LineupPicker({ match, initial, count, close, run }: PickerProps)
               onClick={() => setSide(i)}
             >
               {t.code}
-              <span>{t.players.length - active[i]} out</span>
+              <span>{t.players.length - active[i]} sitting</span>
             </button>
           ))}
         </div>
@@ -78,11 +78,11 @@ export function LineupPicker({ match, initial, count, close, run }: PickerProps)
                   type="checkbox"
                   aria-label={'Include ' + p.name}
                   checked={checked}
-                  disabled={atLimit && checked}
+                  disabled={mode === 'healthy' || !!note || (atLimit && checked)}
                   onChange={() => toggle(p.id)}
                 />
                 <span>{p.name}</span>
-                <span className="mono" data-out={note === 'Out'}>
+                <span className="mono" data-out={!!note && !checked}>
                   {note ?? '—'}
                 </span>
               </label>

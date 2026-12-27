@@ -14,7 +14,7 @@ The [team model](../docs/teamfit.md) estimates pace, offense, opponent defense a
 
 ## 3. Rebuild the rotation
 
-Only **Out** in the matching pregame [NBA report](../docs/injuries.md) removes a player. Questionable, probable, doubtful, available and unlisted players all participate. A missing team report includes the entire roster. This full-participation assumption also covers players on two-way contracts and can put more players on the court over the course of a game than an actual coach would use.
+Interactive runs exclude every player named in the matching pregame [NBA report](../docs/injuries.md), even those marked Available. Custom adds exclusions. Full health ignores the report. Historical evaluation runs preserve their original Out-only assumption. A missing team report includes the entire roster. This full-participation assumption also covers players on two-way contracts and can put more players on the court over the course of a game than an actual coach would use.
 
 The engine samples joint team rotations with exponentially declining weight. It evaluates integer half-lives from one game through the longest team history, plus equal weights, minimizing squared error on the next observed positive-minute appearance. The December 22 cutoff selected three team games. We scale overtime minutes back to 48 minutes. An old absence is replaced by that player's weighted minutes in appearances. Trades use the current team's role when available and the previous role before debut. A player with no recorded minutes uses the median positive minutes of season debuts after a team's opener.
 

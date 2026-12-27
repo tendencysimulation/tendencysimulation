@@ -16,7 +16,7 @@ Roster order is a display choice. It places the listed team scoring leader first
 
 The [rotation model](../engine/fit.py) draws from recorded team minutes with a recency weight learned from earlier games. It uses each acquisition's observed role on the new team where available, and prior-team minutes until a debut. For players without a season sample, the engine uses a labeled reserve estimate. It uses pooled event rates and minutes based on season debuts after opening night. These estimates cannot confirm an injury, a starting role or game-day availability.
 
-Historical averages count appearances, including appearances rounded to zero minutes in the source. Only players listed Out on that game’s [injury report](injuries.md) receive zero minutes. Every other player participates in every draw. This policy can use a deeper bench than the actual coach does.
+Historical averages count appearances, including appearances rounded to zero minutes in the source. By default, all players listed on that game’s [injury report](injuries.md) receive zero minutes. Every other player participates in every draw. This policy can use a deeper bench than the actual coach does.
 
 The [backtest](../engine/backtest.py) reconstructs membership from each player's most recent appearance before the forecast date. It cannot establish the exact date of a signing, release or trade before the player's first game for the new team.
 

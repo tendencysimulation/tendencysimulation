@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Analytics } from './matchup';
 import { Dialog, Icon } from './ui';
-import { status } from './availability';
 import { headToHead } from './projectionStats';
 import {
   abbr,
@@ -58,7 +57,7 @@ export function PlayerCompare({ match, batch, initialTeam, initialId, initialSta
             player,
             code: team.code,
             sim,
-            available: status(match, team.code, player.id) !== 'Out' && sim.min.some((n) => n > 0),
+            available: !match.out.includes(player.id) && sim.min.some((n) => n > 0),
           };
         }),
       ),
@@ -127,7 +126,7 @@ export function PlayerCompare({ match, batch, initialTeam, initialId, initialSta
                           disabled={!c.available || c.player.id === pair[1 - i].player.id}
                         >
                           {c.player.name}
-                          {!c.available ? ' · Out' : ''}
+                          {!c.available ? ' · Excluded' : ''}
                         </option>
                       ))}
                     </optgroup>

@@ -163,9 +163,10 @@ def resolve_lineup(home: str, away: str, report, mode: LineupMode, out: str | No
     rosters = [frozenset(p["id"] for p in engine.ROSTERS[team]) for team in (home, away)]
     if mode != "custom" and out is not None:
         raise HTTPException(422, "Select a custom lineup to exclude players manually.")
+    listed = tuple(ids & roster for ids, roster in
+                   zip(engine.exclusions(report, home, away), rosters))
     if mode == "report":
-        excluded = tuple(ids & roster for ids, roster in
-                         zip(engine.exclusions(report, home, away), rosters))
+        excluded = listed
     elif mode == "healthy":
         excluded = (frozenset(), frozenset())
     elif mode == "custom":
@@ -173,7 +174,7 @@ def resolve_lineup(home: str, away: str, report, mode: LineupMode, out: str | No
         ids = frozenset(entries)
         if len(ids) != len(entries) or not ids <= rosters[0] | rosters[1]:
             raise HTTPException(422, "Select each player only once, from the two teams in this matchup.")
-        excluded = (ids & rosters[0], ids & rosters[1])
+        excluded = tuple(locked | (ids & roster) for locked, roster in zip(listed, rosters))
     else:
         raise HTTPException(422, "Unknown lineup mode.")
     for team, roster, inactive in zip((home, away), rosters, excluded):

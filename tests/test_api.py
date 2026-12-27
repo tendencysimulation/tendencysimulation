@@ -158,7 +158,7 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(len(team["players"]), len(roster["players"]))
             statuses = matchup["availability"]["teams"][roster["code"]]
             for player, profile in zip(team["players"], roster["players"]):
-                if statuses.get(profile["id"]) == "Out":
+                if profile["id"] in statuses:
                     self.assertTrue(all(not any(v) for v in player.values()))
                 else:
                     self.assertGreater(min(player["min"]), 0, profile["name"])
@@ -329,9 +329,10 @@ class ApiTests(unittest.TestCase):
         luka, reaves, embiid = "1629029", "1630559", "203954"
         original = self.get("matchup" + fixture)
         self.assertEqual(original["availability"]["teams"]["LAL"][luka], "Out")
+        listed = set().union(*original["availability"]["teams"].values())
         scores = []
-        for query, excluded in [("", {luka, embiid, "1630574"}), ("&lineup=healthy", set()),
-                                ("&lineup=custom&out=" + embiid + "," + reaves, {embiid, reaves})]:
+        for query, excluded in [("", listed), ("&lineup=healthy", set()),
+                                ("&lineup=custom&out=" + embiid + "," + reaves, listed | {reaves})]:
             path = "simulate/100/91" + fixture + query
             match = self.get("matchup" + fixture + query)
             batch = self.get(path)
@@ -356,8 +357,19 @@ class ApiTests(unittest.TestCase):
         self.assertNotEqual(scores[1], scores[2])
         self.assertEqual(self.get("simulate/100/91" + fixture)["teams"][0]["scores"], scores[0])
 
+    def test_all_report_designations_are_locked_unless_healthy(self):
+        report = self.get("matchup")["availability"]
+        for designation in ("Doubtful", "Questionable", "Probable", "Available", "Out"):
+            report["teams"]["LAL"]["1629029"] = designation
+            with self.subTest(designation=designation), patch("server.report_for", return_value=report):
+                for mode in ("report", "custom", "healthy"):
+                    batch = self.get("simulate/100/27?lineup=" + mode)
+                    self.assertEqual("1629029" in batch["out"], mode != "healthy")
+                    minutes = batch["teams"][0]["players"][0]["min"]
+                    self.assertTrue(all((m > 0) == (mode == "healthy") for m in minutes))
+
     def test_custom_rotation_limits(self):
-        ids = [p["id"] for p in engine.ROSTERS["LAL"]]
+        ids = [p["id"] for p in engine.ROSTERS["LAL"] if p["id"] not in self.get("matchup")["out"]]
         base = "lineup=custom&out="
         for args in ["lineup=unknown", "lineup=healthy&out=1629029", base + "203954",
                      base + "1629029,1629029", base + ",".join(ids[4:])]:
@@ -366,7 +378,7 @@ class ApiTests(unittest.TestCase):
                     self.get(path + args)
                 self.assertEqual(caught.exception.code, 422)
         five = self.get("simulate/100/3?" + base + ",".join(ids[5:]))
-        for p in five["teams"][0]["players"][:5]:
+        for p in [row for row in five["teams"][0]["players"] if any(row["min"])]:
             self.assertEqual(p["min"], [48 + 5 * ot for ot in five["ot"]])
 
     def test_invalid_inputs(self):

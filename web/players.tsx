@@ -345,7 +345,7 @@ export function Players({ match, batch, id, projected, share, profileGraphic, in
           <div className="profile-source status-line">
             <strong>
               {match.lineup === 'report' ? designation : 'Scenario'} ·{' '}
-              {designation === 'Out' ? 'Excluded' : 'Included'}
+              {match.out.includes(player.id) ? 'Excluded' : 'Included'}
             </strong>
             <ReportLink report={match.availability} />
           </div>
@@ -361,10 +361,12 @@ export function Players({ match, batch, id, projected, share, profileGraphic, in
         )}
         {!statsSummary ? (
           <p className="note no-games" role="status">
-            {projected && designation === 'Out'
-              ? match.lineup === 'custom'
+            {projected && match.out.includes(player.id)
+              ? match.lineup === 'custom' && !match.availability?.teams[team.code]?.[player.id]
                 ? 'Manually excluded from this scenario. No simulated minutes or shots.'
-                : 'Listed Out on the NBA injury report. No simulated minutes or shots.'
+                : 'Listed ' +
+                  designation +
+                  ' on the NBA injury report. Choose Full health to include listed players.'
               : !seasonCount
                 ? 'No recorded appearances this season.'
                 : projected

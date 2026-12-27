@@ -2,11 +2,11 @@
 
 The archive also includes all 13 games on December 25–26. For example, the [December 25 pregame report](https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-25_04_45PM.pdf) lists Luka Dončić as Out against Philadelphia.
 
-The default rules below apply to `lineup=report`. Both matchup and simulation requests also accept `lineup=healthy` to include everyone or `lineup=custom&out=1629029` to exclude only the listed comma-separated player IDs across both teams. Keep at least five players per team. Hypothetical runs preserve the source report, use separate cache entries and do not change historical results.
+The default rules below apply to `lineup=report`. Both matchup and simulation requests also accept `lineup=healthy` to include everyone or `lineup=custom&out=1629029` to exclude additional comma-separated player IDs across both teams. Keep at least five players per team. Hypothetical runs preserve the source report, use separate cache entries and do not change historical results.
 
 [The local report index](../data/injuries.json) covers all 15 games on December 23 and all 95 games in the December 10–22 test window. These are reconstructed from 63 dated NBA injury reports. Each entry stores its NBA PDF link, publication time, scheduled tipoff, teams and status by NBA player ID. All times use Eastern time with a UTC offset. Each report was published 15 minutes before scheduled tipoff. There are no medical details in the index.
 
-The model excludes a player only when the report for that exact date, venue and opponent lists the player **Out**. A designation of Available, Probable, Questionable or Doubtful leaves the player eligible. A player missing from the report also stays eligible. NBA reports can give reasons other than injury for an Out designation, including G League assignment. A report is a snapshot and may differ from the final lineup.
+Interactive simulations exclude every named player for the exact date, venue and opponent. This includes Available, Probable, Questionable, Doubtful and Out. This conservative choice can exclude players cleared to play. Only Full health bypasses the report. Archived accuracy evaluations retain their original Out-only rule. NBA reports can give reasons other than injury for an Out designation, including G League assignment. A report is a snapshot and may differ from the final lineup.
 
 All 30 teams had listings on December 23. The reports list 123 players Out and 33 Available. On [page 9 of the 9:45 PM report](https://ak-static.cms.nba.com/referee/injury/Injury-Report_2026-12-23_09_45PM.pdf#page=9), Denver listed Trevon Brazile and Cam Whitmore Out. Los Angeles listed Quentin Grimes and Adou Thiero Available. Luka Dončić was unlisted.
 

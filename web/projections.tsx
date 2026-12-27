@@ -90,7 +90,7 @@ export function Projections({ match, batch }: Analytics) {
     () =>
       current.players.map((p, i) => ({
         p,
-        out: status(match, current.code, p.id) === 'Out',
+        out: match.out.includes(p.id),
         values: projected
           ? projectionValues(p, sims[i])
           : historyValues(sample(p, opponent, sampleWindow)),
@@ -214,7 +214,13 @@ export function Projections({ match, batch }: Analytics) {
                     <span>
                       {p.name}
                       {projected && (out || !p.games.length) && (
-                        <small>{out ? 'Out' : 'Reserve estimate'}</small>
+                        <small>
+                          {out
+                            ? match.availability?.teams[current.code]?.[p.id]
+                              ? 'DNP · ' + status(match, current.code, p.id)
+                              : 'Excluded'
+                            : 'Reserve estimate'}
+                        </small>
                       )}
                     </span>
                   </a>

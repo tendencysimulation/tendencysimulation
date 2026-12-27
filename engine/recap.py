@@ -5,7 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
-from . import VERSION, history, simulate
+from . import VERSION, simulate
+from .availability import unavailable, lookup
 from .league import ROSTER_DATE, ROSTERS
 from .season import DATA, finals, season
 
@@ -17,11 +18,12 @@ SEED = 42
 
 def predict(home, away):
     # Same seed as the default app run. All teams share the Dec 22 cutoff.
-    game = history(home, away, ROSTER_DATE)
-    report = game["availability"]
+    # Reproduce the archived forecast under its original Out-only policy.
+    report = lookup(ROSTER_DATE, home, away)
+    excluded = tuple(unavailable(report, t) for t in (home, away))
     if not report or set(report["teams"]) != {home, away}:
         raise ValueError(f"Incomplete availability for {home} vs {away}")
-    batch = simulate(DRAWS, SEED, home, away, ROSTER_DATE)
+    batch = simulate(DRAWS, SEED, home, away, ROSTER_DATE, excluded)
     scores = np.vstack([team["pts"].sum(1) for team in batch.lines])
     low, high = np.quantile(scores, [.1, .9], axis=1)
     players = []

@@ -4,7 +4,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from .availability import lookup, unavailable
+from .availability import lookup
 from .fit import efficiency, fit_players, fit_team, learn_decay, prepare_match
 from .league import ROSTER_DATE, ROSTERS, TEAMS
 from .model import Batch, play
@@ -38,9 +38,9 @@ def history(home: str = "LAL", away: str = "DEN", day: str = ROSTER_DATE,
     updated = snapshot(day, revision)
     data = season(updated)
     context, _, decay = fit_league(updated)
-    report = report or lookup(day, home, away)
     # A scenario changes the fitted rotations, never the official report.
     if excluded is None:
+        report = report or lookup(day, home, away)
         excluded = exclusions(report, home, away)
     models, _ = _fit_snapshot(home, away, updated, excluded)
     forecast = context.forecast(home, away)
@@ -53,7 +53,9 @@ def history(home: str = "LAL", away: str = "DEN", day: str = ROSTER_DATE,
 
 
 def exclusions(report, home, away):
-    return tuple(unavailable(report, team) for team in (home, away))
+    """Interactive simulations sit everyone named, regardless of designation."""
+    teams = report["teams"] if report else {}
+    return tuple(frozenset(teams.get(team, {})) for team in (home, away))
 
 
 def _fit(home, away, day=ROSTER_DATE, excluded=None, revision=None):

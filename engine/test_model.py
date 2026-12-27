@@ -83,7 +83,7 @@ class ModelTests(unittest.TestCase):
         match = history()
         for i, team in enumerate(match["teams"]):
             statuses = match["availability"]["teams"][team["code"]]
-            out = frozenset(pid for pid, status in statuses.items() if status == "Out")
+            out = frozenset(statuses)
             model = _team(team["code"], out)
             weights = match["rotationDecay"] ** np.arange(len(team["games"]) - 1, -1, -1)
             assert_allclose(model.rotation_weights, weights / weights.sum())

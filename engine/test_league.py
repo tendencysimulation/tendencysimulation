@@ -71,7 +71,7 @@ class LeagueTests(unittest.TestCase):
                     team = (a, b)[i]
                     statuses = (match["availability"] or {}).get("teams", {}).get(team["code"], {})
                     for j, player in enumerate(team["players"]):
-                        active = statuses.get(player["id"]) != "Out"
+                        active = player["id"] not in statuses
                         assert_array_equal(lines["min"][:, j] > 0, active)
                     self.assertTrue(np.all(lines["min"] <= 48 + 5 * batch.ot[:, None]))
                     assert_array_equal(lines["min"].sum(1), 240 + batch.ot * 25)
@@ -86,7 +86,7 @@ class LeagueTests(unittest.TestCase):
         self.assertEqual(len(ids), 527)
         self.assertEqual(len(scorelines), 30)
 
-    def test_only_explicit_out_removes_a_player(self):
+    def test_archived_evaluations_only_exclude_explicit_out(self):
         status = {"10": "Questionable", "11": "Doubtful", "12": "Probable",
                   "13": "Available", "14": "Out"}
         report = {"teams": {"ATL": status}}
@@ -136,7 +136,7 @@ class LeagueTests(unittest.TestCase):
                     assert_array_equal(draws.reg_minutes[i].sum(1), 240)
                     assert_array_equal(draws.lines[i]["min"].sum(1), 240 + 25 * draws.ot)
                     for j, pid in enumerate(roster):
-                        out = statuses.get(pid) == "Out"
+                        out = pid in statuses
                         (ruled_out if out else eligible).add(pid)
                         # Test the full support, including very low-weight rotations.
                         assert_array_equal(models[i].rotations[:, j] > 0, not out, err_msg=pid)

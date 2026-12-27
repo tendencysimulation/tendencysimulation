@@ -133,7 +133,7 @@ function App() {
 function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?: Replay }) {
   const analysisDay = cover?.date ?? day;
   const key =
-    'tendency.' +
+    'tendency.all-listed.' +
     slate.version +
     '.' +
     analysisDay +

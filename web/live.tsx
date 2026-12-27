@@ -103,7 +103,7 @@ export function LiveSimulation({ match, count, progress, skip }: Props) {
                 <tr key={team.players[p].id}>
                   <td>
                     {team.players[p].name}
-                    {values[0] === null ? ' · Out' : ''}
+                    {values[0] === null ? ' · Excluded' : ''}
                   </td>
                   {values.map((v, i) => (
                     <td key={i}>{v === null ? '—' : fixed(v)}</td>

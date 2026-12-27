@@ -265,11 +265,11 @@ export function Method({ close }: { close: () => void }) {
         </p>
         <h3>Who plays?</h3>
         <p>
-          By default, only players explicitly listed Out in the pregame NBA report sit. Every other
-          roster member receives at least one minute in every draw. Questionable and doubtful players are
-          included. Without a report we include everyone. This assumption can give reserves more playing
-          time than they get in real games. Edit lineups to model a hypothetical full roster or your own
-          exclusions. This changes minutes and shot allocation without changing the official report.
+          Every player on the NBA injury report sits, even if marked Available. Only Full health includes
+          listed players. Custom lets you remove additional players. Without a report we include everyone
+          by default. This assumption can give reserves more playing time than they get in real games.
+          Edit lineups to model a hypothetical full roster or your own exclusions. This changes minutes
+          and shot allocation without changing the official report.
         </p>
         <p>
           Missed games do not reduce future minutes to zero. We estimate roles from appearances,

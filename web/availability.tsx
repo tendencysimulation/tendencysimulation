@@ -11,7 +11,6 @@ export function ReportLink({ report }: { report: Availability | null }) {
 }
 
 export function status(match: Matchup, team: string, id: string) {
-  if (match.lineup && match.lineup !== 'report') return match.out.includes(id) ? 'Out' : 'Selected';
   const submitted = match.availability?.teams[team];
   return submitted ? (submitted[id] ?? 'Not listed') : 'No report';
 }
@@ -34,12 +33,7 @@ export function Rotation({ match }: { match: Matchup }) {
           {teams
             .map(
               (t, i) =>
-                t.code +
-                (report.teams[t.code]
-                  ? ' · ' +
-                    listed[i].filter((p) => status(match, t.code, p.id) === 'Out').length +
-                    ' out'
-                  : ' · Pending'),
+                t.code + (report.teams[t.code] ? ' · ' + listed[i].length + ' sitting' : ' · Pending'),
             )
             .join('  /  ')}
         </span>
@@ -63,8 +57,8 @@ export function Rotation({ match }: { match: Matchup }) {
         ))}
       </div>
       <p className="note">
-        Only players listed Out sit. Everyone else gets minutes in every simulation. Unresolved
-        designations assume participation. <ReportLink report={report} />
+        Everyone listed sits, including players marked Available. Choose Full health to include them.{' '}
+        <ReportLink report={report} />
       </p>
     </details>
   );

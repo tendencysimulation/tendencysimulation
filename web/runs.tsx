@@ -318,7 +318,7 @@ export function Results({ batch, match }: Analytics) {
                       ) : (
                         <td className="mono muted" style={{ textAlign: 'left' }} colSpan={fields.length}>
                           DNP ·{' '}
-                          {scenario(match)
+                          {scenario(match) && !match.availability?.teams[team.code]?.[p.id]
                             ? 'Custom exclusion'
                             : status(match, team.code, p.id) + ' · NBA report'}
                         </td>

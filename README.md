@@ -39,7 +39,7 @@ For hot reload, run the same uvicorn command with `--port 8000 --reload` and run
 
 The [season input](docs/hoopr.md) contains 437 completed regular-season games and 9,613 appearances through December 22. The [December 23 finals](docs/finals.md) add 15 games and 343 appearances **only for later dates**. The server appends subsequent complete days to its local archive. All dates use the [December 23 roster](docs/rosters.md) with 527 players. Transactions and lineups still require a separate source.
 
-The [injury adapter](docs/injuries.md) looks for the exact game’s NBA report. Every roster member receives minutes in every simulation unless listed Out. Unresolved statuses are included. Without a report, all players are included and the interface discloses that assumption. Players without season appearances receive a labeled reserve estimate. This policy can spread minutes more widely than a real game does.
+The [injury adapter](docs/injuries.md) looks for the exact game’s NBA report. Every named player sits, including anyone marked Available. Custom can remove additional players. Only Full health includes listed players. Without a report, all players are included and the interface discloses that assumption. Players without season appearances receive a labeled reserve estimate. This policy can spread minutes more widely than a real game does.
 
 No API key is required. To run from local snapshots, set `TENDENCY_OFFLINE=1` before starting FastAPI. An optional server variable, `BALLDONTLIE_API_KEY`, enables fallback schedule retrieval. Never include it in client files.
 
