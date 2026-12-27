@@ -1,0 +1,262 @@
+.alt-lines {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+}
+.alt-lines button {
+  flex-direction: column;
+  gap: 3px;
+  border: 1px solid var(--line);
+  font: 13px var(--mono);
+  padding: 8px 0;
+}
+.alt-lines [aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.more-leg {
+  display: none;
+}
+@media (max-width: 760px) {
+  .more-leg {
+    display: flex;
+    width: 100%;
+    border-bottom: 1px solid var(--line);
+  }
+}
+.match-tools {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  border-bottom: 1px solid var(--line);
+}
+.match-tools a {
+  font-size: 14px;
+  padding: 15px 0;
+  border-bottom: 3px solid transparent;
+  font-weight: 600;
+  color: #615f59;
+}
+.match-tools a[aria-current],
+.match-tools a:hover {
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.parlay {
+  padding: 32px 0;
+  line-height: 1.5;
+}
+.parlay-title {
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--ink);
+}
+.parlay-title h2 {
+  font-size: clamp(26px, 3vw, 44px);
+  letter-spacing: -0.055em;
+  line-height: 1;
+}
+.parlay-grid {
+  display: grid;
+  grid-template-columns: 44% 56%;
+  border-bottom: 1px solid var(--line);
+}
+.parlay-grid > form,
+.ticket {
+  min-width: 0;
+  padding: 26px 0;
+}
+.parlay-grid > form {
+  padding-right: clamp(24px, 4vw, 72px);
+}
+.ticket {
+  padding-left: clamp(24px, 4vw, 72px);
+  border-left: 1px solid var(--line);
+}
+.parlay h3 {
+  font-size: 20px;
+  letter-spacing: -0.045em;
+  font-weight: 610;
+}
+.parlay-grid .row {
+  min-height: 36px;
+}
+.leg-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 15px;
+  margin: 16px 0;
+}
+.leg-fields .wide {
+  grid-column: 1/-1;
+}
+.leg-fields label {
+  font-size: 13px;
+  font-weight: 550;
+}
+.leg-fields select,
+.leg-fields input {
+  margin-top: 5px;
+  display: block;
+  width: 100%;
+  padding: 0 9px;
+  height: 46px;
+  background: var(--wash);
+  font-size: 16px;
+  font-weight: 450;
+  letter-spacing: -0.03em;
+  border-bottom: 1px solid #8b8881;
+}
+.draft-result {
+  padding: 0 0 16px;
+}
+.parlay b,
+.market-counts {
+  font-variant-numeric: tabular-nums;
+}
+.parlay .primary {
+  width: 100%;
+}
+.parlay .note,
+.ticket p,
+.ticket details {
+  margin-top: 15px;
+  line-height: 1.55;
+  color: #54524e;
+  font-size: 13px;
+}
+.parlay .note a,
+.ticket summary,
+.ticket-leg button:first-of-type {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ticket summary {
+  min-height: 30px;
+  color: var(--ink);
+}
+.ticket .empty-ticket {
+  font-size: 18px;
+  max-width: 39ch;
+  letter-spacing: -0.025em;
+}
+.ticket-leg {
+  display: grid;
+  grid-template-columns: 1fr 48px 42px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.ticket button {
+  min-height: 44px;
+}
+.ticket button:hover {
+  color: #a43815;
+}
+.ticket small {
+  display: block;
+  font: 12px/1.6 var(--mono);
+  letter-spacing: 0;
+  color: #56544f;
+}
+.ticket-result {
+  padding: 22px 0;
+}
+.ticket-result strong {
+  display: block;
+  font-size: clamp(52px, 6vw, 84px);
+  letter-spacing: -0.07em;
+  line-height: 1.2;
+  font-weight: 600;
+}
+.market-track {
+  background: var(--line);
+  height: 8px;
+  display: flex;
+  margin: 8px 0 12px;
+}
+.market-track i {
+  background: var(--accent);
+}
+.market-track i + i {
+  background: var(--ink);
+}
+.market-counts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.market-counts span,
+.market-counts b {
+  display: block;
+}
+.market-counts span {
+  font: 12px var(--mono);
+  color: #55524d;
+}
+.market-counts b {
+  font-size: 20px;
+}
+.price-check {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.price-check small {
+  display: inline;
+}
+.parlay [role='alert'] {
+  color: #a43815;
+  margin-top: 12px;
+}
+@media (max-width: 760px) {
+  .parlay-grid {
+    display: block;
+  }
+  .parlay-grid > form,
+  .ticket {
+    padding: 18px 0;
+    border: 0;
+  }
+  .ticket {
+    border-top: 1px solid var(--ink);
+  }
+  .parlay {
+    padding: 24px 0;
+  }
+  .leg-fields {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  .leg-fields select,
+  .leg-fields input {
+    padding: 0 4px;
+  }
+  .alt-lines {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin-top: 14px;
+  }
+  .alt-lines button {
+    flex-direction: column;
+    gap: 3px;
+    border: 1px solid var(--line);
+    font: 13px var(--mono);
+    padding: 8px 0;
+  }
+  .alt-lines [aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .more-leg {
+    display: none;
+  }
+  @media (max-width: 760px) {
+    .more-leg {
+      display: flex;
+      width: 100%;
+      border-bottom: 1px solid var(--line);
+    }
+  }
+  .match-tools {
+    gap: 20px;
+  }
+}

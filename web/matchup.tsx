@@ -1,6 +1,6 @@
 import { Rotation, ReportLink } from './availability';
 import { Projections } from './projections';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { ScoreChart } from './charts';
 import { CountSelect, Icon } from './ui';
 import {
@@ -280,6 +280,11 @@ export function Hero(
             </form>
             <div className="lineup-summary">
               <LineupButton controls={props.controls} />
+              {featured && (
+                <a className="text-link" href="#matchup/parlay">
+                  Parlay builder <Icon name="arrow" />
+                </a>
+              )}
               <span>
                 {props.controls.lineupLabel ||
                   (current?.reportTime || (!featured && props.match.availability)
@@ -319,66 +324,79 @@ export function Overview({
   match,
   batch,
   controls,
+  parlay,
   ...scores
-}: { controls: Controls } & Analytics & ScoreProps) {
+}: { controls: Controls; parlay?: ReactNode } & Analytics & ScoreProps) {
   return (
     <>
       <Hero {...{ match, batch, controls }} {...scores} />
       <div className="wrap">
-        <Rotation match={match} />
-        <div className="columns first">
-          <ScorePanel match={match} batch={batch} outcomes />
-          <Projections match={match} batch={batch} />
-        </div>
-        <div className="batch-bar row">
-          <div className="mono">
-            <span>Monte Carlo</span> / {comma(batch.count)} simulations / Seed {batch.seed}
-          </div>
-          <a className="text-link" href="#results">
-            Inspect games <Icon name="arrow" />
+        <div className="match-tools">
+          <a href="#matchup" aria-current={!parlay ? 'page' : undefined}>
+            Overview
+          </a>
+          <a href="#matchup/parlay" aria-current={parlay ? 'page' : undefined}>
+            Parlay builder
           </a>
         </div>
-        <div className="columns second">
-          <section>
-            <div className="row">
-              <h2>Team comparison</h2>
-              <span className="mono muted">2026–27</span>
+        <Rotation match={match} />
+        {parlay || (
+          <>
+            <div className="columns first">
+              <ScorePanel match={match} batch={batch} outcomes />
+              <Projections match={match} batch={batch} />
             </div>
-            <table className="comparison">
-              <thead>
-                <tr>
-                  <th>Season averages</th>
-                  {match.teams.map((t) => (
-                    <th key={t.code}>{t.code}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                <tr>
-                  <td>Games played</td>
-                  {match.teams.map((t) => (
-                    <td key={t.code}>{t.games.length}</td>
-                  ))}
-                </tr>
-                {(['score', 'against', 'regulationPossessions'] as const).map((k, j) => (
-                  <tr key={k}>
-                    <td>{['Points scored', 'Points allowed', 'Est. pace per 48'][j]}</td>
-                    {match.teams.map((t) => (
-                      <td key={t.code}>{fixed(mean(t.games.map((g) => g[k])))}</td>
+            <div className="batch-bar row">
+              <div className="mono">
+                <span>Monte Carlo</span> / {comma(batch.count)} simulations / Seed {batch.seed}
+              </div>
+              <a className="text-link" href="#results">
+                Inspect games <Icon name="arrow" />
+              </a>
+            </div>
+            <div className="columns second">
+              <section>
+                <div className="row">
+                  <h2>Team comparison</h2>
+                  <span className="mono muted">2026–27</span>
+                </div>
+                <table className="comparison">
+                  <thead>
+                    <tr>
+                      <th>Season averages</th>
+                      {match.teams.map((t) => (
+                        <th key={t.code}>{t.code}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Games played</td>
+                      {match.teams.map((t) => (
+                        <td key={t.code}>{t.games.length}</td>
+                      ))}
+                    </tr>
+                    {(['score', 'against', 'regulationPossessions'] as const).map((k, j) => (
+                      <tr key={k}>
+                        <td>{['Points scored', 'Points allowed', 'Est. pace per 48'][j]}</td>
+                        {match.teams.map((t) => (
+                          <td key={t.code}>{fixed(mean(t.games.map((g) => g[k])))}</td>
+                        ))}
+                      </tr>
                     ))}
-                  </tr>
-                ))}
-                <tr>
-                  <td>Last 5 games</td>
-                  {match.teams.map((t) => (
-                    <td key={t.code}>{record({ ...t, games: t.games.slice(-5) })}</td>
-                  ))}
-                </tr>
-              </tbody>
-            </table>
-          </section>
-          <PriorMeetings match={match} />
-        </div>
+                    <tr>
+                      <td>Last 5 games</td>
+                      {match.teams.map((t) => (
+                        <td key={t.code}>{record({ ...t, games: t.games.slice(-5) })}</td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </section>
+              <PriorMeetings match={match} />
+            </div>
+          </>
+        )}
       </div>
     </>
   );

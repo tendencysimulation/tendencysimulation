@@ -25,6 +25,10 @@ For hot reload, run the same uvicorn command with `--port 8000 --reload` and run
 
 ## Explore
 
+- **Parlay builder** is available from the featured game or under Matchup. Enter your own lines for moneyline, spread, game and team totals, or individual and combined player stats. Compare alternate lines and edit up to eight selections. The ticket lasts while navigating within the same loaded matchup. Refreshing clears it.
+- Every leg uses the same simulated game index, including overtime. A hit needs every leg to win. A miss has at least one loss. The remaining games have a push and no loss. The independence comparison multiplies individual hit frequencies for reference. The one-miss count requires every other leg to win. When a player is removed, the combined result stays hidden until the ticket is valid again.
+- Optional odds are entered manually for the full ticket. Decimal odds imply 1 / price. Positive American odds imply 100 / (100 + price), and negative odds imply |price| / (100 + |price|). These figures include any margin. The tool does not estimate payouts after pushes, validate sportsbook eligibility, or measure an edge. No wager is placed.
+
 - **Edit lineups** before running a matchup. Start with the injury report, choose Full health, or uncheck players on either team. Keep at least five per team. Custom choices follow the saved run. Choose Use injury report to rerun with the same seed and official availability.
 - In **Player projections**, swipe, drag the slider or use the arrow buttons to see more statistics. Sort by a header, scroll through the roster, change the sample or compare two active players from the same simulations.
 

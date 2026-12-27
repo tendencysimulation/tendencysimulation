@@ -1,3 +1,4 @@
+import { Parlay, emptyTicket } from './parlay';
 import { useSlate } from './useSlate';
 import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -143,6 +144,7 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
     '.' +
     (game.reportTime ?? 'pending');
   const teams = '?home=' + game.home + '&away=' + game.away;
+  const [ticket, setTicket] = useState(emptyTicket);
   const [route, to] = useState(location.hash.slice(1));
   const [match, init] = useState<Matchup>();
   const [picker, edit] = useState<{ match: Matchup; seed: number }>();
@@ -489,6 +491,11 @@ function Workspace({ slate, game, cover }: { slate: Slate; game: Fixture; cover?
             )
           ) : (
             <Overview
+              parlay={
+                id === 'parlay' ? (
+                  <Parlay match={match} batch={batch} ticket={ticket} save={setTicket} />
+                ) : undefined
+              }
               {...{ match, batch, controls }}
               liveGame={cover ? undefined : game}
               latestStats={slate.latestStats}
